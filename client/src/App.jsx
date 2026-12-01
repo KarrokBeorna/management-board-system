@@ -43,6 +43,7 @@ import WorkshopUpdate from './WorkshopUpdate';
 import ECToolReportPage from './ECToolReportPage';
 import AlignmentReport from './AlignmentReport';
 import RepassClosureRate from './RepassClosureRate';
+import DrrLogisticsHistoryPage from './DrrLogisticsHistoryPage';
 
 
 import InspectionPage from './InspectionPage';
@@ -93,6 +94,7 @@ export default function App() {
         <Route path="/ec-tool-report" element={<ECToolReportPage />} />
         <Route path="/alignment-report" element={<AlignmentReport />} />
         <Route path="/repass-closure-rate" element={<RepassClosureRate />} />
+        <Route path="/drr-logistics-history" element={<DrrLogisticsHistoryPage />} />
 
 
 

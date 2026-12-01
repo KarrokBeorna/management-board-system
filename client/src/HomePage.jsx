@@ -40,6 +40,8 @@ import ecToolPreview from './assets/ectool.png';
 import workshopPreview from './assets/srchbd.png';
 import alignmentPreview from './assets/hunter.png';
 import repassPreview from './assets/closrate.png';
+import drrLogisticsPreview from './assets/drrlogist.png'; 
+
 
 // ====== СТИЛИ ======
 const sectionStyle = {
@@ -357,6 +359,7 @@ export default function HomePage() {
     { to: "/tl-map", imgSrc: tlMapPreview, caption: "TL Map", accentColor: "#14B8A6" },
     { to: "/drr-cp7-dashboard", imgSrc: DrrCp7DashboardPage, caption: "DRR CP7 Dashboard", accentColor: "#6366F1" },
     { to: "/drr-cp7-history", imgSrc: cp7historyPreview, caption: "DRR CP7 History", accentColor: "#6366F1" },
+    { to: "/drr-logistics-history", imgSrc: drrLogisticsPreview, caption: "DRR Logistics History", accentColor: "#8B5CF6" },
     //{ to: "/drr-cp8-dashboard", imgSrc: DrrCp8DashboardPage, caption: "DRR CPFinal Dashboard", accentColor: "#8B5CF6" },
     { to: "/drr-tl-dashboard", imgSrc: drrTestlinePreview, caption: "DRR ADAS Dashboard", accentColor: "#0ea5e9" },
     { to: "/drr-pip-dashboard", imgSrc: DrrPIPDashboardPage, caption: "DRR PIP Dashboard", accentColor: "#0EA5E9" },
