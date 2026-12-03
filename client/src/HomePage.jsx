@@ -41,6 +41,7 @@ import workshopPreview from './assets/srchbd.png';
 import alignmentPreview from './assets/hunter.png';
 import repassPreview from './assets/closrate.png';
 import drrLogisticsPreview from './assets/drrlogist.png'; 
+import butterflyPreview from './assets/butterfly.png';
 
 
 // ====== СТИЛИ ======
@@ -379,6 +380,7 @@ export default function HomePage() {
     { to: "/ec-tool-report", imgSrc: ecToolPreview, caption: "EC Tool Report", accentColor: "#2e0bf5" },
     { to: "/alignment-report", imgSrc: alignmentPreview, caption: "Hunter Развал", accentColor: "#F59E0B" },
     { to: "/repass-closure-rate", imgSrc: repassPreview, caption: "Repass Closure Rate", accentColor: "#DC2626" },
+    { to: "/butterfly-report", imgSrc: butterflyPreview, caption: "Butterfly Quality Report", accentColor: "#EC4899" },
   ];
 
   const allServiceCards = [

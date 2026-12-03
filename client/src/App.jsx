@@ -44,6 +44,7 @@ import ECToolReportPage from './ECToolReportPage';
 import AlignmentReport from './AlignmentReport';
 import RepassClosureRate from './RepassClosureRate';
 import DrrLogisticsHistoryPage from './DrrLogisticsHistoryPage';
+import ButterflyReportPage from './butterfly/ButterflyReportPage';
 
 
 import InspectionPage from './InspectionPage';
@@ -95,6 +96,7 @@ export default function App() {
         <Route path="/alignment-report" element={<AlignmentReport />} />
         <Route path="/repass-closure-rate" element={<RepassClosureRate />} />
         <Route path="/drr-logistics-history" element={<DrrLogisticsHistoryPage />} />
+        <Route path="/butterfly-report" element={<ButterflyReportPage />} />
 
 
 
