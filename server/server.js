@@ -7169,6 +7169,18 @@ function isDefectNokCp7(defectRow, cp72Ms) {
   return !isClosed;
 }
 
+function buildCp7MppString(row) {
+  const partName = (row.PART_NAME || '').trim();
+  const problemType = (row.PROBLEM_TYPE || '').trim();
+  const description = (row.PROBLEM_DESCRIPTION || '').trim();
+
+  // Если PART_NAME и PROBLEM_TYPE пустые — берем описание
+  if (!partName && !problemType && description) {
+    return `${row.MODEL || '-'} ${description}`.trim();
+  }
+  return `${row.MODEL || '-'} ${partName} ${problemType}`.trim();
+}
+
 // Хелпер: получить время CP72 для списка VIN из MES-базы
 async function getCp72TimesMap(startTime, endTime) {
   const [rows] = await mesPool.query(`
@@ -7296,13 +7308,13 @@ app.get('/api/drr-cp7-top-defects', async (req, res) => {
     const vins = cp72Rows.map(r => r.VIN);
     const placeholders = vins.map(() => '?').join(',');
 
-    // Исключаем «Штрих-код BZD».
     const [defectRows] = await pool.query(`
       SELECT
         d.VIN,
         wo.MODEL,
         d.PART_NAME,
         d.PROBLEM_TYPE,
+        d.PROBLEM_DESCRIPTION,
         d.PROBLEM_GRADE,
         d.STATUS,
         d.CREATION_TIME,
@@ -7330,13 +7342,15 @@ app.get('/api/drr-cp7-top-defects', async (req, res) => {
 
     const defectGroupMap = new Map();
     nokDefects.forEach(row => {
-      const mpp = `${row.MODEL || '-'} ${row.PART_NAME || ''} ${row.PROBLEM_TYPE || ''}`.trim();
+      const mpp = buildCp7MppString(row);
+      
       if (!defectGroupMap.has(mpp)) {
         defectGroupMap.set(mpp, {
           mpp,
           model: row.MODEL || '',
-          part_name: row.PART_NAME || '',
-          problem_type: row.PROBLEM_TYPE || '',
+          part_name: (row.PART_NAME || '').trim(),
+          problem_type: (row.PROBLEM_TYPE || '').trim(),
+          problem_description: (row.PROBLEM_DESCRIPTION || '').trim(),
           grade: row.PROBLEM_GRADE || '-',
           defectCount: 0,
         });
@@ -7350,6 +7364,7 @@ app.get('/api/drr-cp7-top-defects', async (req, res) => {
         model: d.model,
         part_name: d.part_name,
         problem_type: d.problem_type,
+        problem_description: d.problem_description,
         grade: d.grade,
         defectCount: d.defectCount,
       }))
@@ -7436,10 +7451,10 @@ app.get('/api/drr-cp7-vins', async (req, res) => {
 /* ====================================================================== */
 app.get('/api/drr-cp7-mpp-vins', async (req, res) => {
   try {
-    const { filter = 'all', startTime, endTime, model, part_name, problem_type } = req.query;
+    const { filter = 'all', startTime, endTime, model, part_name, problem_type, problem_description } = req.query;
 
-    if (!startTime || !endTime || !model || !part_name || !problem_type) {
-      return res.status(400).json({ error: 'startTime, endTime, model, part_name, problem_type обязательны' });
+    if (!startTime || !endTime || !model) {
+      return res.status(400).json({ error: 'startTime, endTime, model обязательны' });
     }
 
     const postLists = {
@@ -7456,11 +7471,10 @@ app.get('/api/drr-cp7-mpp-vins', async (req, res) => {
     const vins = cp72Rows.map(r => r.VIN);
     const placeholders = vins.map(() => '?').join(',');
 
-    // Исключаем «Штрих-код BZD» (страховка — если такой MPP как-то попадёт в клик).
     const [defectRows] = await pool.query(`
       SELECT
         d.VIN, wo.MODEL,
-        d.PART_NAME, d.PROBLEM_TYPE, d.PROBLEM_GRADE,
+        d.PART_NAME, d.PROBLEM_TYPE, d.PROBLEM_DESCRIPTION, d.PROBLEM_GRADE,
         d.STATUS, d.CREATION_TIME,
         d.REPAIR_TIME, d.REPAIR_TIME1,
         d.POST_NAME AS post_name,
@@ -7470,10 +7484,11 @@ app.get('/api/drr-cp7-mpp-vins', async (req, res) => {
       WHERE d.POST_NAME IN (${postListStr})
         AND d.VIN IN (${placeholders})
         AND wo.MODEL = ?
-        AND d.PART_NAME = ?
-        AND d.PROBLEM_TYPE = ?
+        AND TRIM(COALESCE(d.PART_NAME, '')) = ?
+        AND TRIM(COALESCE(d.PROBLEM_TYPE, '')) = ?
+        AND TRIM(COALESCE(d.PROBLEM_DESCRIPTION, '')) = ?
         ${buildCp7ExcludedPartSql('d.PART_NAME')}
-    `, [...vins, model, part_name, problem_type]);
+    `, [...vins, model, (part_name || '').trim(), (problem_type || '').trim(), (problem_description || '').trim()]);
 
     const resultList = [];
 
@@ -7593,7 +7608,6 @@ async function saveDrrCp7Snapshot(shiftDate, shift, filterName) {
     const postList = CP7_SNAPSHOT_POST_LISTS[filterName] || CP7_SNAPSHOT_POST_LISTS.all;
     const postListStr = postList.map(p => `'${p}'`).join(',');
 
-    // CP72 — из MES
     const { rows: cp72Rows, map: cp72TimeMap } = await getCp72TimesMap(range.start, range.end);
 
     const totalVins = cp72Rows.length;
@@ -7606,12 +7620,11 @@ async function saveDrrCp7Snapshot(shiftDate, shift, filterName) {
       const vins = cp72Rows.map(r => r.VIN);
       const ph = vins.map(() => '?').join(',');
 
-      // Исключаем «Штрих-код BZD» (в любой вариации написания) из расчёта.
       const [defectRows] = await pool.query(`
         SELECT
           d.VIN, d.STATUS, d.CREATION_TIME,
           d.REPAIR_TIME, d.REPAIR_TIME1,
-          wo.MODEL, d.PART_NAME, d.PROBLEM_TYPE, d.PROBLEM_GRADE
+          wo.MODEL, d.PART_NAME, d.PROBLEM_TYPE, d.PROBLEM_DESCRIPTION, d.PROBLEM_GRADE
         FROM at_qm_defect_info d
         LEFT JOIN work_order wo ON wo.VIN = d.VIN
         WHERE d.VIN IN (${ph})
@@ -7632,14 +7645,16 @@ async function saveDrrCp7Snapshot(shiftDate, shift, filterName) {
         if (isDefectNokCp7(d, cp72Ms)) {
           vinHasNok.set(d.VIN, true);
 
-          const mpp = `${d.MODEL || '-'} ${d.PART_NAME || ''} ${d.PROBLEM_TYPE || ''}`.trim();
+          const mpp = buildCp7MppString(d);
           const key = `${mpp}|${d.PROBLEM_GRADE || '-'}`;
+          
           if (!defectGroupMap.has(key)) {
             defectGroupMap.set(key, {
               mpp,
               model: d.MODEL || '',
-              part_name: d.PART_NAME || '',
-              problem_type: d.PROBLEM_TYPE || '',
+              part_name: (d.PART_NAME || '').trim(),
+              problem_type: (d.PROBLEM_TYPE || '').trim(),
+              problem_description: (d.PROBLEM_DESCRIPTION || '').trim(),
               grade: d.PROBLEM_GRADE || '-',
               defectCount: 0,
             });

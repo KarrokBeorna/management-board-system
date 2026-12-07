@@ -476,8 +476,9 @@ export default function DrrCp7DashboardPage() {
         startTime: range.start,
         endTime: range.end,
         model: defect.model,
-        part_name: defect.part_name,
-        problem_type: defect.problem_type,
+        part_name: defect.part_name || '',
+        problem_type: defect.problem_type || '',
+        problem_description: defect.problem_description || '', // <--- ДОБАВЛЕНО
       });
       const res = await fetch(`${API_BASE}/api/drr-cp7-mpp-vins?${params.toString()}`);
       if (!res.ok) throw new Error('Ошибка загрузки VIN');
@@ -752,7 +753,16 @@ export default function DrrCp7DashboardPage() {
                           onClick={() => loadMppVins(defect)}
                           title="Показать VIN'ы с этим дефектом"
                         >
-                          <td style={{ ...tdStyle, boxShadow: idx < 3 ? 'inset 10px 0 0 #EF4444' : 'none' }}>
+                          <td style={{ 
+                            ...tdStyle, 
+                            boxShadow: idx < 3 ? 'inset 10px 0 0 #EF4444' : 'none',
+                            maxWidth: '650px',           // Ограничение по ширине
+                            whiteSpace: 'nowrap',        // Запрет переноса строк
+                            overflow: 'hidden',          // Скрытие выходящего за границы
+                            textOverflow: 'ellipsis'     // Троеточие на конце
+                          }} 
+                          title={defect.mpp}             // Показ полного текста при наведении
+                          >
                             {defect.mpp}
                           </td>
                           {/* Удалена ячейка Класс */}
