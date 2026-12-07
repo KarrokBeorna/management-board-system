@@ -21353,10 +21353,12 @@ app.get('/api/workshop/export', async (req, res) => {
     res.setHeader('Content-Disposition', 'attachment; filename="Workshop_Dictionaries.zip"');
 
     const archive = archiver('zip', { zlib: { level: 9 } });
+    
     archive.on('error', (err) => {
       console.error('Ошибка архива Workshop:', err);
       if (!res.headersSent) res.status(500).end(); else res.end();
     });
+    
     archive.pipe(res);
 
     const wbParts = new ExcelJS.Workbook();
@@ -21394,7 +21396,11 @@ app.get('/api/workshop/export', async (req, res) => {
     await archive.finalize();
   } catch (err) {
     console.error('Ошибка экспорта Workshop:', err);
-    if (!res.headersSent) res.status(500).json({ error: err.message }); else res.end();
+    if (!res.headersSent) {
+      res.status(500).json({ error: err.message });
+    } else {
+      res.end();
+    }
   }
 });
 

@@ -571,13 +571,26 @@ export default function WorkshopUpdate() {
 
   const fileInputRef = useRef(null);
 
-  // Установка масштаба 75% при открытии
+  // Установка масштаба 75% при открытии и фикс белой полосы
   useEffect(() => {
     const html = document.documentElement;
     const prevZoom = html.style.zoom;
+    
+    // Фикс белой полосы внизу экрана
+    const prevBodyBg = document.body.style.backgroundColor;
+    const prevBodyMargin = document.body.style.margin;
+    const prevBodyHeight = document.body.style.height;
+    
     html.style.zoom = '0.75';
+    document.body.style.backgroundColor = '#F8FAFC'; // Цвет нашей страницы
+    document.body.style.margin = '0';
+    document.body.style.height = '100%';
+    
     return () => {
       html.style.zoom = prevZoom;
+      document.body.style.backgroundColor = prevBodyBg;
+      document.body.style.margin = prevBodyMargin;
+      document.body.style.height = prevBodyHeight;
     };
   }, []);
 
@@ -822,7 +835,7 @@ export default function WorkshopUpdate() {
   };
 
   const toggleSelectPart = (code) => {
-    setFocusedRow(null); // Сбрасываем фокус при выборе чекбокса
+    setFocusedRow(null);
     const next = new Set(selectedParts);
     if (next.has(code)) next.delete(code); else next.add(code);
     setSelectedParts(next);
@@ -982,7 +995,9 @@ export default function WorkshopUpdate() {
 
     try {
       const res = await fetch(`${API_BASE}/api/workshop/export-check`);
+      if (!res.ok) throw new Error('Ошибка проверки перед экспортом');
       const check = await res.json();
+      
       if (!check.readyToExport) {
         const preview = check.unmappedPositions.slice(0, 5).map(p => `  • ${p.code}`).join('\n');
         const msg = `⚠️ ${check.unmappedPositions.length} текстовых позиций без кода.\nСвязей будет потеряно: ${check.lostLinks}.\n\nБез кода:\n${preview}${check.unmappedPositions.length > 5 ? '\n  ...' : ''}\n\nВсё равно выгрузить ZIP?`;
@@ -990,9 +1005,32 @@ export default function WorkshopUpdate() {
       }
     } catch (err) {
       console.error('Ошибка проверки:', err);
+      showToast(err.message, 'error');
+      return;
     }
 
-    window.location.href = `${API_BASE}/api/workshop/export`;
+    // Скачиваем через fetch + blob, чтобы не уходить со страницы
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/workshop/export`);
+      if (!res.ok) throw new Error('Ошибка сервера при скачивании файла');
+      
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Workshop_Dictionaries.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+      
+      showToast('ZIP-архив успешно скачан', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleImport = async (e) => {
@@ -1117,7 +1155,7 @@ export default function WorkshopUpdate() {
 
   if (!isAuthenticated) {
     return (
-      <div style={{ ...containerStyle, alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ ...containerStyle, alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
         <div style={{ ...reportBlockStyle, width: 400, textAlign: 'center' }}>
           <h2 style={{ color: '#1E293B', marginBottom: 20 }}>Вход в Workshop Service</h2>
           <form onSubmit={handleLogin}>
