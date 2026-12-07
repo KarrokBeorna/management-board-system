@@ -21283,37 +21283,6 @@ app.post('/api/workshop/save', async (req, res) => {
 // ======================================================================
 // 4. Проверка перед экспортом
 // ======================================================================
-app.get('/api/workshop/export-check', async (req, res) => {
-  try {
-    const [positions] = await notesPool.query('SELECT * FROM ws_positions WHERE is_deleted = 0');
-    const [partPositions] = await notesPool.query('SELECT * FROM ws_part_positions');
-
-    // Позиции без кода: текстовые (Верх, Лев), у которых export_code пуст
-    const unmapped = positions.filter(p => {
-      const isNumeric = /^\d+$/.test(p.code); // 115 - число
-      const hasExportCode = p.export_code && p.export_code.trim();
-      return !isNumeric && !hasExportCode;
-    });
-
-    const unmappedSet = new Set(unmapped.map(p => p.code));
-    const lostLinks = partPositions.filter(pp => unmappedSet.has(pp.position_code)).length;
-
-    res.json({
-      totalPositions: positions.length,
-      mappedPositions: positions.length - unmapped.length,
-      unmappedPositions: unmapped.map(p => ({ code: p.code, desc_text: p.desc_text })),
-      lostLinks,
-      readyToExport: unmapped.length === 0,
-    });
-  } catch (err) {
-    console.error('Ошибка /api/workshop/export-check:', err.message);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// ======================================================================
-// 5. Экспорт ZIP
-// ======================================================================
 app.get('/api/workshop/export', async (req, res) => {
   try {
     const [parts] = await notesPool.query('SELECT * FROM ws_parts');
@@ -21329,7 +21298,6 @@ app.get('/api/workshop/export', async (req, res) => {
     const activePartCodes = new Set(activeParts.map(p => p.code));
     const activeIncidentCodes = new Set(activeIncidents.map(i => i.code));
 
-    // Карта: code → export_code (для текстовых) или сам code (для числовых)
     const positionCodeMap = new Map();
     activePositions.forEach(p => {
       const isNumeric = /^\d+$/.test(p.code);
@@ -21344,40 +21312,28 @@ app.get('/api/workshop/export', async (req, res) => {
     const activePartIncidents = partIncidents.filter(pi =>
       activePartCodes.has(pi.part_code) && activeIncidentCodes.has(pi.problem_code)
     );
-    // Оставляем только те связи, для которых есть маппинг позиции
     const activePartPositions = partPositions.filter(pp =>
       activePartCodes.has(pp.part_code) && positionCodeMap.has(pp.position_code)
     );
 
-    res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', 'attachment; filename="Workshop_Dictionaries.zip"');
-
-    const archive = archiver('zip', { zlib: { level: 9 } });
-    
-    archive.on('error', (err) => {
-      console.error('Ошибка архива Workshop:', err);
-      if (!res.headersSent) res.status(500).end(); else res.end();
-    });
-    
-    archive.pipe(res);
-
+    // 1. Генерируем все файлы в память
     const wbParts = new ExcelJS.Workbook();
     const wsParts = wbParts.addWorksheet('Sheet1');
     wsParts.addRow(['code', 'desc', 'haveChild']);
-    activeParts.forEach(p => wsParts.addRow([p.code, p.desc_text, p.have_child ? 'true' : 'false']));
-    archive.append(Buffer.from(await wbParts.xlsx.writeBuffer()), { name: 'Детали Part.xlsx' });
+    activeParts.forEach(p => wsParts.addRow([p.code, String(p.desc_text || ''), p.have_child ? 'true' : 'false']));
+    const bufParts = await wbParts.xlsx.writeBuffer();
 
     const wbInc = new ExcelJS.Workbook();
     const wsInc = wbInc.addWorksheet('Sheet1');
     wsInc.addRow(['code', 'desc']);
-    activeIncidents.forEach(i => wsInc.addRow([i.code, i.desc_text]));
-    archive.append(Buffer.from(await wbInc.xlsx.writeBuffer()), { name: 'Ошибки Incident.xlsx' });
+    activeIncidents.forEach(i => wsInc.addRow([i.code, String(i.desc_text || '')]));
+    const bufInc = await wbInc.xlsx.writeBuffer();
 
     const wbPI = new ExcelJS.Workbook();
     const wsPI = wbPI.addWorksheet('Sheet1');
     wsPI.addRow(['partCode', 'problemCode']);
     activePartIncidents.forEach(pi => wsPI.addRow([pi.part_code, pi.problem_code]));
-    archive.append(Buffer.from(await wbPI.xlsx.writeBuffer()), { name: 'Деталь дефект Part Incidents (1).xlsx' });
+    const bufPI = await wbPI.xlsx.writeBuffer();
 
     const wbPos = new ExcelJS.Workbook();
     const wsPos = wbPos.addWorksheet('Sheet1');
@@ -21385,21 +21341,44 @@ app.get('/api/workshop/export', async (req, res) => {
     activePartPositions.forEach(pp => {
       wsPos.addRow([pp.part_code, positionCodeMap.get(pp.position_code)]);
     });
-    archive.append(Buffer.from(await wbPos.xlsx.writeBuffer()), { name: 'Локации Part Position.xlsx' });
+    const bufPos = await wbPos.xlsx.writeBuffer();
 
     const wbGrp = new ExcelJS.Workbook();
     const wsGrp = wbGrp.addWorksheet('Sheet1');
     wsGrp.addRow(['code', 'desc']);
-    activeIncidents.forEach(i => wsGrp.addRow([i.code, i.desc_text]));
-    archive.append(Buffer.from(await wbGrp.xlsx.writeBuffer()), { name: 'Ошибки и их группы Incident Group.xlsx' });
+    activeIncidents.forEach(i => wsGrp.addRow([i.code, String(i.desc_text || '')]));
+    const bufGrp = await wbGrp.xlsx.writeBuffer();
+
+    // 2. Собираем архив в буфер
+    const archive = archiver('zip', { zlib: { level: 9 } });
+    const chunks = [];
+    archive.on('data', chunk => chunks.push(chunk));
+    
+    const archivePromise = new Promise((resolve, reject) => {
+      archive.on('end', resolve);
+      archive.on('error', reject);
+    });
+
+    archive.append(Buffer.from(bufParts), { name: 'Детали Part.xlsx' });
+    archive.append(Buffer.from(bufInc), { name: 'Ошибки Incident.xlsx' });
+    archive.append(Buffer.from(bufPI), { name: 'Деталь дефект Part Incidents (1).xlsx' });
+    archive.append(Buffer.from(bufPos), { name: 'Локации Part Position.xlsx' });
+    archive.append(Buffer.from(bufGrp), { name: 'Ошибки и их группы Incident Group.xlsx' });
 
     await archive.finalize();
+    await archivePromise;
+    
+    const zipBuffer = Buffer.concat(chunks);
+
+    // 3. Отправляем готовый ZIP
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="Workshop_Dictionaries.zip"');
+    res.send(zipBuffer);
+
   } catch (err) {
     console.error('Ошибка экспорта Workshop:', err);
     if (!res.headersSent) {
       res.status(500).json({ error: err.message });
-    } else {
-      res.end();
     }
   }
 });
