@@ -21498,7 +21498,7 @@ app.post('/api/workshop/import', async (req, res) => {
 
 
 const MODEL = 'JELAND J6';
-const LIMIT = 20000;
+const LIMIT = 200000;
 
 const SUPPORTED_MODELS = [
     'JELAND J6',
