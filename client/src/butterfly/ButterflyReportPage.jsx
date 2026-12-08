@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { summarize, number, mppKey } from './report';
+import { MODELS } from './parts';
 import './report.css';
 
 const api = '/api/butterfly-report';
@@ -32,7 +33,7 @@ function Filters({ filters, change, apply, rows, categoryAvailable }) {
         <label key={key}>{label}<input list={'bf-opt-' + key} value={filters[key] || ''} maxLength={250}
           placeholder={key === 'vin' ? 'VIN или его часть' : 'Любое значение'}
           onChange={e => change({ ...filters, [key]: e.target.value })} />
-          <datalist id={'bf-opt-' + key}>{choices[key].map(v => <option key={v} value={v} />)}</datalist>
+          <datalist id={'bf-opt-' + key}>{(key === 'model' ? [...new Set([...MODELS, ...choices[key]])] : choices[key]).map(v => <option key={v} value={v} />)}</datalist>
         </label>)}
       <label>Смена<select value={filters.shift || ''} onChange={e => change({ ...filters, shift: e.target.value })}>
         <option value="">Все смены</option>{['A', 'B', 'C'].map(s => <option key={s}>{s}</option>)}</select></label>
@@ -57,8 +58,8 @@ function GridEditor({ part, close, save }) {
     setBusy(true);
     try {
       const result = await json('/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ partId: part.id, password, rows: Number(rows), columns: Number(columns) }) });
-      save(part.id, result);
+        body: JSON.stringify({ model: part.model, partId: part.baseId, password, rows: Number(rows), columns: Number(columns) }) });
+      save(part.baseId, result);
     } catch (err) { setStatus(err.message); setBusy(false); }
   }
   return <form className="bf-editor" onSubmit={submit}><h3>Сетка · {part.name}</h3>
@@ -73,7 +74,7 @@ function GridEditor({ part, close, save }) {
 function PartMap({ part, max, selected, choose }) {
   const style = { '--cols': part.columns, '--rows': part.rows };
   return <div className="bf-stage"><div className="bf-diagram" style={style}>
-    <img src={'/butterfly/jeland-j6/' + part.image} alt={part.name + ', координатная сетка'}/>
+    <img src={part.image} alt={part.name + ', координатная сетка'}/>
     <div className="bf-xlabels" aria-hidden="true">{Array.from({ length: part.columns }, (_, i) => <span key={i}>{String.fromCharCode(65 + i)}</span>)}</div>
     <div className="bf-ylabels" aria-hidden="true">{Array.from({ length: part.rows }, (_, i) => <span key={i}>{i + 1}</span>)}</div>
     <div className="bf-overlay">{[...part.zones.values()].map(zone => {
@@ -114,13 +115,13 @@ function Records({ rows, title, reset }) {
   </section>;
 }
 
-function Report({ rows, configs, updateConfig, configWarning }) {
-  const stats = useMemo(() => summarize(rows, configs), [rows, configs]);
+function Report({ model, rows, configs, updateConfig, configWarning }) {
+  const stats = useMemo(() => summarize(rows, configs, model), [rows, configs, model]);
   const [partId, setPartId] = useState('');
   const [selection, setSelection] = useState(null);
   const [editing, setEditing] = useState(false);
   const part = stats.parts.find(p => p.id === partId) || stats.parts[0];
-  const zone = selection?.kind === 'zone' && part.zones.get(selection.key);
+  const zone = selection?.kind === 'zone' && part?.zones.get(selection.key);
   function choosePart(id) { setPartId(id); setSelection(null); setEditing(false); }
   function chooseZone(zone) { choosePart(zone.part.id); setSelection({ kind: 'zone', key: zone.coord }); }
   function drill(next) {
@@ -138,25 +139,25 @@ function Report({ rows, configs, updateConfig, configWarning }) {
       ['Дефекты на карте', stats.mapped], ['Дефекты вне карты', stats.unmapped.length]].map(([label, n], i) =>
       <div key={label}><span>{label}</span><strong>{number(n)}</strong>{i === 3 && n > 0 && <button onClick={() => drill({ kind: 'unmapped' })}>Посмотреть записи</button>}</div>)}</div>
     <section className="bf-panel bf-map"><div className="bf-line"><div><h2>Карта повреждений</h2>
-      <p>JELAND J6 · 12 деталей кузова</p></div><span className="bf-key"><i/>Количество дефектов в ячейке</span></div>
+      <p>{model || 'Все модели'} · схем деталей: {stats.parts.length}</p></div><span className="bf-key"><i/>Количество дефектов в ячейке</span></div>
       {configWarning && <p className="bf-notice" role="status">{configWarning}</p>}
-      <div className="bf-map-layout"><div className="bf-nav"><h3>Детали</h3>{stats.parts.map(p =>
+      {part && <div className="bf-map-layout"><div className="bf-nav"><h3>Детали</h3>{stats.parts.map(p =>
         <button key={p.id} aria-pressed={p.id === part.id} onClick={() => choosePart(p.id)}>
-          <span>{p.name}</span><b>{p.count}</b></button>)}</div>
+          <span>{!model && p.model + ' · '}{p.name}</span><b>{p.count}</b></button>)}</div>
         <div className="bf-figure"><div className="bf-line"><h3>{part.name}</h3><span>{part.columns} × {part.rows}</span></div>
           <PartMap part={part} max={stats.zones[0]?.count || 1} selected={zone?.coord} choose={chooseZone}/>
           <div className="bf-line bf-foot"><span>{zone ? 'Зона ' + zone.coord + ' · дефектов ' + zone.count : 'Зон с дефектами: ' + part.zones.size}</span>
             {zone && <button onClick={() => drill(selection)}>Записи зоны</button>}
             <button onClick={() => setEditing(!editing)}>Настроить сетку</button></div>
           {editing && <GridEditor key={part.id} part={part} close={() => setEditing(false)} save={(id, config) => {
-            updateConfig(id, config); setEditing(false); setSelection(null);
+            updateConfig(part.model, id, config); setEditing(false); setSelection(null);
           }}/>}
         </div>
         <div className="bf-ranking"><h3>Частые зоны</h3><p>Зона, основной дефект и количество записей</p>
           {stats.zones.slice(0, 5).map(z => <button key={z.part.id + z.coord} onClick={() => chooseZone(z)} aria-pressed={zone === z}>
             <span className="bf-tag">{z.coord}</span><span>{z.part.name}<small>{z.topType}</small></span><b>{z.count}</b>
-          </button>)}{!stats.zones.length && <p>В выборке нет дефектов с координатой на схеме J6.</p>}</div>
-      </div>
+          </button>)}{!stats.zones.length && <p>В выборке нет дефектов с координатой на выбранных схемах.</p>}</div>
+      </div>}
       {stats.unmapped.length > 0 && <p className="bf-note">Вне карты учтены записи без подходящей схемы, с пустой координатой или координатой за границей сетки.</p>}
     </section>
     <div className="bf-analysis"><Trend days={stats.days}/><section className="bf-panel"><h2>Частые дефекты · MPP</h2><p>Топ-10 сочетаний модели, детали и типа дефекта</p>
@@ -179,11 +180,13 @@ export default function ButterflyReportPage() {
     const opts = { signal: controller.signal };
     setData(null); setError(''); setConfigWarning('');
     const q = new URLSearchParams(Object.entries(applied).filter(([, value]) => value));
-    const config = json('/config', opts).catch(err => ({ warning: err.message }));
+    const requested = MODELS.filter(m => !applied.model || m === applied.model.trim().toUpperCase());
+    const config = Promise.all(requested.map(async model => [model,
+      await json('/config?model=' + encodeURIComponent(model), opts).catch(err => ({ warning: err.message }))]));
     Promise.all([json('/data?' + q, opts), config]).then(([result, config]) => {
       if (controller.signal.aborted) return;
-      setConfigs(config.warning ? {} : config);
-      setConfigWarning(config.warning || '');
+      setConfigs(Object.fromEntries(config));
+      setConfigWarning(config.filter(([, value]) => value.warning).map(([m]) => m + ': заводская сетка').join('; '));
       setData(result);
     }).catch(err => { if (!controller.signal.aborted) setError(err.message); });
     return () => controller.abort();
@@ -196,6 +199,6 @@ export default function ButterflyReportPage() {
     {error ? <section className="bf-panel" role="alert"><h2>Отчёт недоступен</h2><p>{error}</p></section>
       : !data ? <section className="bf-panel" role="status">Загрузка отчёта…</section>
       : <>{!data.rows.length && <section className="bf-panel" role="status"><h2>Дефектов не найдено</h2><p>Проверьте период и значения фильтров.</p></section>}
-      <Report rows={data.rows} configs={configs} configWarning={configWarning} updateConfig={(id, config) => setConfigs(prev => ({ ...prev, [id]: config }))}/></>}
+      <Report model={applied.model} rows={data.rows} configs={configs} configWarning={configWarning} updateConfig={(model, id, config) => setConfigs(prev => ({ ...prev, [model]: { ...prev[model], [id]: config } }))}/></>}
   </div>;
 }

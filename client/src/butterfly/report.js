@@ -1,15 +1,15 @@
-import { PARTS } from './parts';
+import { MODELS, modelParts } from './parts';
 
 const normalize = value => String(value ?? '').toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
-const ids = new Map(PARTS.flatMap(part => [part.name, ...part.aliases].map(name => [normalize(name), part.id])));
 const byCount = (a, b) => b.count - a.count;
 const normalizeZone = value => String(value ?? '').trim().toUpperCase();
 export const mppKey = row => JSON.stringify([row.MODEL, row.PART_NAME, row.PROBLEM_TYPE]);
 export const number = value => value.toLocaleString('ru-RU');
 
-export function summarize(rows, configs) {
-  const parts = PARTS.map(part => ({ ...part, ...configs[part.id], count: 0, zones: new Map() }));
-  const byId = new Map(parts.map(part => [part.id, part]));
+export function summarize(rows, configs, model = 'JELAND J6') {
+  const parts = (model ? MODELS.filter(m => normalize(m) === normalize(model)) : MODELS).flatMap(modelParts).map(part => ({ ...part, ...configs[part.model]?.[part.baseId], count: 0, zones: new Map() }));
+  const byName = new Map(parts.flatMap(part => [part.name, ...part.aliases].map(name =>
+    [normalize(part.model) + '/' + normalize(name), part])));
   const groups = new Map();
   const days = new Map();
   const unmapped = [];
@@ -27,7 +27,7 @@ export function summarize(rows, configs) {
       days.get(day)[row.SHIFT]++;
       days.get(day).count++;
     }
-    const part = normalize(row.MODEL) === 'jeland j6' && byId.get(ids.get(normalize(row.PART_NAME)));
+    const part = byName.get(normalize(row.MODEL) + '/' + normalize(row.PART_NAME));
     if (part) part.count++;
     const coord = normalizeZone(row.PROBLEM_COORDINATE);
     const match = /^([A-Z])([1-9]\d?)$/.exec(coord);

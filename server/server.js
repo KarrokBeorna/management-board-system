@@ -21298,6 +21298,7 @@ app.get('/api/workshop/export', async (req, res) => {
     const activePartCodes = new Set(activeParts.map(p => p.code));
     const activeIncidentCodes = new Set(activeIncidents.map(i => i.code));
 
+    // Карта: code → export_code (для текстовых) или сам code (для числовых)
     const positionCodeMap = new Map();
     activePositions.forEach(p => {
       const isNumeric = /^\d+$/.test(p.code);
@@ -21312,11 +21313,12 @@ app.get('/api/workshop/export', async (req, res) => {
     const activePartIncidents = partIncidents.filter(pi =>
       activePartCodes.has(pi.part_code) && activeIncidentCodes.has(pi.problem_code)
     );
+    // Оставляем только те связи, для которых есть маппинг позиции
     const activePartPositions = partPositions.filter(pp =>
       activePartCodes.has(pp.part_code) && positionCodeMap.has(pp.position_code)
     );
 
-    // 1. Генерируем все файлы в память
+    // 1. Генерируем все Excel-файлы в память
     const wbParts = new ExcelJS.Workbook();
     const wsParts = wbParts.addWorksheet('Sheet1');
     wsParts.addRow(['code', 'desc', 'haveChild']);
@@ -21349,26 +21351,16 @@ app.get('/api/workshop/export', async (req, res) => {
     activeIncidents.forEach(i => wsGrp.addRow([i.code, String(i.desc_text || '')]));
     const bufGrp = await wbGrp.xlsx.writeBuffer();
 
-    // 2. Собираем архив в буфер
-    const archive = archiver('zip', { zlib: { level: 9 } });
-    const chunks = [];
-    archive.on('data', chunk => chunks.push(chunk));
+    // 2. Собираем ZIP-архив с помощью AdmZip (вместо archiver)
+    const zip = new AdmZip();
     
-    const archivePromise = new Promise((resolve, reject) => {
-      archive.on('end', resolve);
-      archive.on('error', reject);
-    });
+    zip.addFile('Детали Part.xlsx', Buffer.from(bufParts));
+    zip.addFile('Ошибки Incident.xlsx', Buffer.from(bufInc));
+    zip.addFile('Деталь дефект Part Incidents (1).xlsx', Buffer.from(bufPI));
+    zip.addFile('Локации Part Position.xlsx', Buffer.from(bufPos));
+    zip.addFile('Ошибки и их группы Incident Group.xlsx', Buffer.from(bufGrp));
 
-    archive.append(Buffer.from(bufParts), { name: 'Детали Part.xlsx' });
-    archive.append(Buffer.from(bufInc), { name: 'Ошибки Incident.xlsx' });
-    archive.append(Buffer.from(bufPI), { name: 'Деталь дефект Part Incidents (1).xlsx' });
-    archive.append(Buffer.from(bufPos), { name: 'Локации Part Position.xlsx' });
-    archive.append(Buffer.from(bufGrp), { name: 'Ошибки и их группы Incident Group.xlsx' });
-
-    await archive.finalize();
-    await archivePromise;
-    
-    const zipBuffer = Buffer.concat(chunks);
+    const zipBuffer = zip.toBuffer();
 
     // 3. Отправляем готовый ZIP
     res.setHeader('Content-Type', 'application/zip');
@@ -21505,7 +21497,6 @@ app.post('/api/workshop/import', async (req, res) => {
 // ======================================================================
 
 
-
 const MODEL = 'JELAND J6';
 const LIMIT = 20000;
 const parts = new Map(Object.entries({
@@ -21586,10 +21577,12 @@ app.get('/api/butterfly-report/data', async (req, res) => {
     }
 });
 
-app.get('/api/butterfly-report/config', async (_req, res) => {
+app.get('/api/butterfly-report/config', async (req, res) => {
+    const model = req.query.model ?? MODEL;
+    if (!['JELAND J6','ESTEO MX','TENET A8'].includes(model)) return res.status(400).json({message:'Неизвестная модель'});
     try {
         const [rows] = await notesPool.query(
-            'SELECT PART_ID, GRID_ROWS, GRID_COLUMNS FROM butterfly_grid_config WHERE MODEL = ?', [MODEL]);
+            'SELECT PART_ID, GRID_ROWS, GRID_COLUMNS FROM butterfly_grid_config WHERE MODEL = ?', [model]);
         const configs = {};
         for (const { PART_ID, GRID_ROWS, GRID_COLUMNS } of rows) {
             if (parts.has(PART_ID) && validGrid(GRID_ROWS, GRID_COLUMNS)) {
@@ -21609,15 +21602,15 @@ function validGrid(rows, columns) {
 }
 
 app.put('/api/butterfly-report/config', async (req, res) => {
-    const { password, partId, rows, columns } = req.body || {};
-    if (!editPassword || password !== editPassword) return res.status(403).json({ message: 'Неверный пароль.' });
-    if (!parts.has(partId) || !validGrid(rows, columns)) {
+    const { password, partId, rows, columns, model = MODEL } = req.body || {};
+    if (!IMPORT_PASSWORD || password !== IMPORT_PASSWORD) return res.status(403).json({ message: 'Неверный пароль.' });
+    if (![MODEL, 'ESTEO MX', 'TENET A8'].includes(model) || !parts.has(partId) || !validGrid(rows, columns)) {
         return res.status(400).json({ message: 'Допустимы 1–26 столбцов и 1–40 строк.' });
     }
     try {
         await notesPool.query(`INSERT INTO butterfly_grid_config (MODEL, PART_ID, PART_NAME, GRID_COLUMNS, GRID_ROWS)
             VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE GRID_COLUMNS = ?, GRID_ROWS = ?`,
-            [MODEL, partId, parts.get(partId), columns, rows, columns, rows]);
+            [model, partId, parts.get(partId), columns, rows, columns, rows]);
         res.json({ rows, columns });
     } catch (err) {
         console.error('[Butterfly] grid save:', err.code || err.message);

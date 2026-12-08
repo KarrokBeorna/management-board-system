@@ -12,3 +12,138 @@ export const PARTS = [
   { id:'roof', name:'Крыша', aliases:['крыша'], image:'roof-main.png', columns:10, rows:15 },
   { id:'trunk-lid', name:'Крышка багажника', aliases:['крышка багажника','крышка багажника - боковина кузова'], image:'trunk-lid-main.png', columns:15, rows:10 },
 ];
+
+const layouts = {
+  "TENET A8": {
+    "side-left": [
+      10,
+      20,
+      "Боковина L"
+    ],
+    "side-right": [
+      10,
+      20,
+      "Боковина R"
+    ],
+    "front-door-left": [
+      9,
+      9,
+      "Дверь FL"
+    ],
+    "front-door-right": [
+      9,
+      9,
+      "Дверь FR"
+    ],
+    "rear-door-left": [
+      9,
+      9,
+      "Дверь RL"
+    ],
+    "rear-door-right": [
+      9,
+      9,
+      "Дверь RR"
+    ],
+    "hood": [
+      9,
+      9,
+      "Капот"
+    ],
+    "front-fender-left": [
+      9,
+      9,
+      "Крыло L"
+    ],
+    "front-fender-right": [
+      9,
+      9,
+      "Крыло R"
+    ],
+    "roof": [
+      10,
+      15,
+      "Крыша"
+    ],
+    "trunk-lid": [
+      15,
+      10,
+      "Крышка багажника - Боковина кузова"
+    ],
+    "front-bumper": [
+      20,
+      15,
+      "бампер передний"
+    ]
+  },
+  "ESTEO MX": {
+    "side-left": [
+      15,
+      10,
+      "Боковина ЛВ"
+    ],
+    "side-right": [
+      15,
+      10,
+      "Боковина ПР"
+    ],
+    "hood": [
+      12,
+      12,
+      "Капот"
+    ],
+    "front-fender-left": [
+      10,
+      10,
+      "Крыло пер ЛВ"
+    ],
+    "front-fender-right": [
+      10,
+      10,
+      "Крыло пер ПР"
+    ],
+    "roof": [
+      12,
+      15,
+      "Крыша"
+    ],
+    "trunk-lid": [
+      12,
+      12,
+      "Крышка багажника - Боковина кузова"
+    ],
+    "front-bumper": [
+      20,
+      15,
+      "бампер передний"
+    ],
+    "rear-door-left": [
+      12,
+      10,
+      "дверь задн ЛВ"
+    ],
+    "rear-door-right": [
+      12,
+      12,
+      "дверь задн ПР"
+    ],
+    "front-door-left": [
+      10,
+      10,
+      "дверь пер ЛВ"
+    ],
+    "front-door-right": [
+      12,
+      12,
+      "дверь пер ПР"
+    ]
+  }
+};
+export const MODELS = ['JELAND J6', ...Object.keys(layouts)];
+export function modelParts(model) {
+  return PARTS.map(base => {
+    const [columns,rows,alias] = layouts[model]?.[base.id] || [base.columns,base.rows,base.name];
+    return {...base,model,columns,rows,baseId:base.id,id:model+'/'+base.id,aliases:[...base.aliases,alias],
+      image:'/butterfly/'+model.toLowerCase().replace(' ','-')+'/'+base.image};
+  });
+}

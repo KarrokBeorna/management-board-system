@@ -980,66 +980,63 @@ export default function WorkshopUpdate() {
     }
   };
 
-    const handleReset = () => {
-        if (!window.confirm('Отменить все изменения?')) return;
-        setDraftData(JSON.parse(JSON.stringify(originalData)));
-        clearSelection();
-        showToast('Изменения отменены', 'info');
-    };
+    const handleExport = async () => {
+    if (hasChanges) {
+      const saved = await handleSave(true);
+      if (!saved) return;
+    }
 
-        const handleExport = async () => {
-        if (hasChanges) {
-        const saved = await handleSave(true);
-        if (!saved) return;
-        }
+    let check = { readyToExport: true, unmappedPositions: [], lostLinks: 0 };
+    
+    // Пытаемся сделать проверку, но если её нет (404) или она падает — просто пропускаем
+    try {
+      const res = await fetch(`${API_BASE}/api/workshop/export-check`);
+      if (res.ok) {
+        check = await res.json();
+      } else {
+        console.warn(`⚠️ Проверка перед экспортом вернула ${res.status}. Пропускаем проверку.`);
+      }
+    } catch (err) {
+      console.warn('⚠️ Ошибка сети при проверке (export-check). Пропускаем проверку.');
+    }
+    
+    if (!check.readyToExport && check.unmappedPositions && check.unmappedPositions.length > 0) {
+      const preview = check.unmappedPositions.slice(0, 5).map(p => `  • ${p.code}`).join('\n');
+      const msg = `⚠️ ${check.unmappedPositions.length} текстовых позиций без кода.\nСвязей будет потеряно: ${check.lostLinks}.\n\nБез кода:\n${preview}${check.unmappedPositions.length > 5 ? '\n  ...' : ''}\n\nВсё равно выгрузить ZIP?`;
+      if (!window.confirm(msg)) return;
+    }
 
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/workshop/export`);
+      
+      // Если сервер вернул 404, 500 или другую ошибку
+      if (!res.ok) {
+        let errMsg = `Ошибка сервера (${res.status}) при скачивании файла`;
         try {
-        const res = await fetch(`${API_BASE}/api/workshop/export-check`);
-        if (!res.ok) throw new Error('Ошибка проверки перед экспортом');
-        const check = await res.json();
-        
-        if (!check.readyToExport) {
-            const preview = check.unmappedPositions.slice(0, 5).map(p => `  • ${p.code}`).join('\n');
-            const msg = `⚠️ ${check.unmappedPositions.length} текстовых позиций без кода.\nСвязей будет потеряно: ${check.lostLinks}.\n\nБез кода:\n${preview}${check.unmappedPositions.length > 5 ? '\n  ...' : ''}\n\nВсё равно выгрузить ZIP?`;
-            if (!window.confirm(msg)) return;
-        }
-        } catch (err) {
-        console.error('Ошибка проверки:', err);
-        showToast(err.message, 'error');
-        return;
-        }
-
-        setLoading(true);
-        try {
-        const res = await fetch(`${API_BASE}/api/workshop/export`);
-        
-        // Если сервер вернул 500, вытаскиваем текст ошибки из JSON
-        if (!res.ok) {
-            let errMsg = 'Ошибка сервера при скачивании файла';
-            try {
-            const errData = await res.json();
-            if (errData && errData.error) errMsg += `: ${errData.error}`;
-            } catch (e) {}
-            throw new Error(errMsg);
-        }
-        
-        const blob = await res.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Workshop_Dictionaries.zip`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.URL.revokeObjectURL(url);
-        
-        showToast('ZIP-архив успешно скачан', 'success');
-        } catch (err) {
-        showToast(err.message, 'error');
-        } finally {
-        setLoading(false);
-        }
-    };
+          const errData = await res.json();
+          if (errData && errData.error) errMsg += `: ${errData.error}`;
+        } catch (e) {}
+        throw new Error(errMsg);
+      }
+      
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Workshop_Dictionaries.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+      
+      showToast('ZIP-архив успешно скачан', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleImport = async (e) => {
     const file = e.target.files[0];
