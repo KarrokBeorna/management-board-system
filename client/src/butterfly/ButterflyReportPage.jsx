@@ -10,10 +10,18 @@ const fields = [
   ['checkpoint', 'Чекпойнт', 'CHECK_POINT'], ['category', 'Категория', 'CLASS'],
 ];
 function defaults() {
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' }).format(new Date());
+  const today = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Moscow'
+  }).format(new Date());
+
   const from = new Date(today + 'T12:00:00Z');
   from.setUTCDate(from.getUTCDate() - 13);
-  return { model: 'JELAND J6', dateFrom: from.toISOString().slice(0, 10), dateTo: today };
+
+  return {
+    model: '',
+    dateFrom: from.toISOString().slice(0, 10),
+    dateTo: today
+  };
 }
 
 async function json(path, options) {
@@ -24,27 +32,130 @@ async function json(path, options) {
 }
 
 function Filters({ filters, change, apply, rows, categoryAvailable }) {
-  const choices = useMemo(() => Object.fromEntries(fields.map(([key, , column]) => [
-    key, column ? [...new Set(rows.map(row => row[column]).filter(Boolean))].sort() : [],
-  ])), [rows]);
-  return <details className="bf-filters"><summary>Фильтры отчёта</summary>
-    <form onSubmit={event => { event.preventDefault(); apply(filters); }}>
-      {fields.filter(([key]) => key !== 'category' || categoryAvailable).map(([key, label]) =>
-        <label key={key}>{label}<input list={'bf-opt-' + key} value={filters[key] || ''} maxLength={250}
-          placeholder={key === 'vin' ? 'VIN или его часть' : 'Любое значение'}
-          onChange={e => change({ ...filters, [key]: e.target.value })} />
-          <datalist id={'bf-opt-' + key}>{(key === 'model' ? [...new Set([...MODELS, ...choices[key]])] : choices[key]).map(v => <option key={v} value={v} />)}</datalist>
-        </label>)}
-      <label>Смена<select value={filters.shift || ''} onChange={e => change({ ...filters, shift: e.target.value })}>
-        <option value="">Все смены</option>{['A', 'B', 'C'].map(s => <option key={s}>{s}</option>)}</select></label>
-      {[['dateFrom', 'Дата с'], ['dateTo', 'Дата по']].map(([key, label]) => <label key={key}>{label}
-        <input type="date" value={filters[key] || ''} min={key === 'dateTo' ? filters.dateFrom : undefined}
-          max={key === 'dateFrom' ? filters.dateTo : undefined} onChange={e => change({ ...filters, [key]: e.target.value })}/></label>)}
-      <div><button className="bf-primary">Применить</button> <button type="button" onClick={() => {
-        const initial = defaults(); change(initial); apply(initial);
-      }}>Сбросить</button></div>
-    </form>
-  </details>;
+  const choices = useMemo(() => Object.fromEntries(
+    fields.map(([key, , column]) => [
+      key,
+      column
+        ? [...new Set(rows.map(row => row[column]).filter(Boolean))].sort()
+        : []
+    ])
+  ), [rows]);
+
+  return (
+    <details className="bf-filters">
+      <summary>Фильтры отчёта</summary>
+
+      <form onSubmit={event => {
+        event.preventDefault();
+        apply(filters);
+      }}>
+
+        {fields
+          .filter(([key]) => key !== 'category' || categoryAvailable)
+          .map(([key, label]) => (
+            <label key={key}>
+              {label}
+
+              {key === 'model' ? (
+                <select
+                  value={filters.model || ''}
+                  onChange={e => change({
+                    ...filters,
+                    model: e.target.value
+                  })}
+                >
+                  <option value="">Все модели</option>
+
+                  {MODELS.map(model => (
+                    <option key={model} value={model}>
+                      {model}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <>
+                  <input
+                    list={'bf-opt-' + key}
+                    value={filters[key] || ''}
+                    maxLength={250}
+                    placeholder={
+                      key === 'vin'
+                        ? 'VIN или его часть'
+                        : 'Любое значение'
+                    }
+                    onChange={e => change({
+                      ...filters,
+                      [key]: e.target.value
+                    })}
+                  />
+
+                  <datalist id={'bf-opt-' + key}>
+                    {choices[key].map(value => (
+                      <option key={value} value={value} />
+                    ))}
+                  </datalist>
+                </>
+              )}
+            </label>
+          ))}
+
+        <label>
+          Смена
+
+          <select
+            value={filters.shift || ''}
+            onChange={e => change({
+              ...filters,
+              shift: e.target.value
+            })}
+          >
+            <option value="">Все смены</option>
+            {['A', 'B', 'C'].map(s => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </label>
+
+        {[
+          ['dateFrom', 'Дата с'],
+          ['dateTo', 'Дата по']
+        ].map(([key, label]) => (
+          <label key={key}>
+            {label}
+
+            <input
+              type="date"
+              value={filters[key] || ''}
+              min={key === 'dateTo' ? filters.dateFrom : undefined}
+              max={key === 'dateFrom' ? filters.dateTo : undefined}
+              onChange={e => change({
+                ...filters,
+                [key]: e.target.value
+              })}
+            />
+          </label>
+        ))}
+
+        <div>
+          <button className="bf-primary">
+            Применить
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const initial = defaults();
+              change(initial);
+              apply(initial);
+            }}
+          >
+            Сбросить
+          </button>
+        </div>
+
+      </form>
+    </details>
+  );
 }
 
 function GridEditor({ part, close, save }) {
