@@ -21636,148 +21636,95 @@ function validGrid(rows, columns) {
 app.get('/api/butterfly-report/data', async (req, res) => {
     const q = req.query;
 
+    // Валидация входящих параметров
     if (
-        Object.values(q).some(
-            v => typeof v !== 'string' || v.length > 250
-        )
-        || [q.dateFrom, q.dateTo].some(
-            v => v && !validDate(v)
-        )
-        || (q.dateFrom && q.dateTo && q.dateFrom > q.dateTo)
-        || (q.shift && !['A', 'B', 'C'].includes(q.shift))
+        Object.values(q).some(v => typeof v !== 'string' || v.length > 250) ||
+        [q.dateFrom, q.dateTo].some(v => v && !validDate(v)) ||
+        (q.dateFrom && q.dateTo && q.dateFrom > q.dateTo) ||
+        (q.shift && !['A', 'B', 'C'].includes(q.shift))
     ) {
-        return res.status(400).json({
-            message: 'Проверьте значения фильтров и границы периода.'
-        });
+        return res.status(400).json({ message: 'Проверьте значения фильтров и границы периода.' });
     }
 
-    // Проверяем и нормализуем выбранную модель.
     let selectedModel = null;
-
     if (q.model) {
         selectedModel = normalizeButterflyModel(q.model);
-
         if (!selectedModel) {
-            return res.status(400).json({
-                message: 'Неизвестная модель.'
-            });
+            return res.status(400).json({ message: 'Неизвестная модель.' });
         }
     }
 
     try {
-        const { coord, category } = await getSourceFields();
+        const { coord } = await getSourceFields();
 
-        if (q.category && !category) {
-            return res.status(400).json({
-                message: 'В источнике нет поля категории.'
-            });
-        }
-
-        const where = [
-            'd.PART_NAME IS NOT NULL',
-            "TRIM(d.PART_NAME) <> ''"
-        ];
-
+        // --- 1. СБОР ДЕФЕКТОВ ---
+        const where = ['d.PART_NAME IS NOT NULL', "TRIM(d.PART_NAME) <> ''"];
         const params = [];
+        
+        const addFilter = (sql, val) => {
+            if (val) { where.push(sql); params.push(val); }
+        };
 
-        function filter(sql, value) {
-            if (value) {
-                where.push(sql);
-                params.push(value);
-            }
-        }
+        addFilter('LOCATE(?, d.VIN) > 0', q.vin);
+        addFilter('d.POST_NAME = ?', q.post);
+        addFilter('d.PART_NAME = ?', q.part);
+        addFilter('d.PROBLEM_TYPE = ?', q.defect);
+        addFilter('d.CHECK_POINT = ?', q.checkpoint);
+        addFilter('d.CREATION_TIME >= ?', q.dateFrom);
+        addFilter('d.CREATION_TIME < DATE_ADD(?, INTERVAL 1 DAY)', q.dateTo);
+        addFilter(`(${shift}) = ?`, q.shift);
 
-        filter('d.CLASS = ?', q.category);
-        filter('LOCATE(?, d.VIN) > 0', q.vin);
-        filter('d.POST_NAME = ?', q.post);
-        filter('d.PART_NAME = ?', q.part);
-        filter('d.PROBLEM_TYPE = ?', q.defect);
-        filter('d.CHECK_POINT = ?', q.checkpoint);
-
-        filter('d.CREATION_TIME >= ?', q.dateFrom);
-
-        filter(
-            'd.CREATION_TIME < DATE_ADD(?, INTERVAL 1 DAY)',
-            q.dateTo
-        );
-
-        filter(`(${shift}) = ?`, q.shift);
-
-        // Для одного VIN могут существовать несколько заказов.
-        // Если после нормализации модели совпадают — возвращаем модель.
-        // Если модели конфликтуют — возвращаем NULL.
-        const modelSql = `
-            (
-                SELECT
-                    IF(
-                        MIN(${normalizedWorkOrderModel})
-                            = MAX(${normalizedWorkOrderModel}),
-                        MAX(${normalizedWorkOrderModel}),
-                        NULL
-                    )
-                FROM work_order wo
-                WHERE wo.VIN = d.VIN
-            )
-        `;
-
-        // Фильтруем модель непосредственно в WHERE,
-        // а не через HAVING по псевдониму MODEL.
+        const modelSql = `(SELECT IF(MIN(${normalizedWorkOrderModel})=MAX(${normalizedWorkOrderModel}),MAX(${normalizedWorkOrderModel}),NULL) FROM work_order wo WHERE wo.VIN=d.VIN)`;
+        
         if (selectedModel) {
             where.push(`${modelSql} = ?`);
             params.push(selectedModel);
         }
 
+        // Убран LIMIT, убраны лишние пробелы в SQL
         const sql = `
-            SELECT
-                d.VIN,
-                d.PART_NAME,
-                d.PROBLEM_TYPE,
-                d.PROBLEM_DESCRIPTION,
-
-                d.\`${coord}\` AS PROBLEM_COORDINATE,
-
-                d.POST_NAME,
-                d.CHECK_POINT,
-                d.CREATION_TIME,
-
-                ${category ? 'd.CLASS' : 'NULL'} AS CLASS,
-
-                ${modelSql} AS MODEL,
-
-                ${shift} AS SHIFT
-
-            FROM at_qm_defect_info d
-
-            WHERE ${where.join(' AND ')}
-
+            SELECT d.VIN, d.PART_NAME, d.PROBLEM_TYPE, d.PROBLEM_DESCRIPTION, 
+            d.\`${coord}\` AS PROBLEM_COORDINATE, d.POST_NAME, d.CHECK_POINT, d.CREATION_TIME, 
+            ${modelSql} AS MODEL, ${shift} AS SHIFT 
+            FROM at_qm_defect_info d 
+            WHERE ${where.join(' AND ')} 
             ORDER BY d.CREATION_TIME DESC
-
-            LIMIT ${LIMIT + 1}
-        `;
+        `.replace(/\s+/g, ' ');
 
         const [rows] = await pool.query(sql, params);
 
-        if (rows.length > LIMIT) {
-            return res.status(422).json({
-                message:
-                    'Найдено больше 20 000 дефектов. Сократите период или уточните фильтры.'
-            });
+        // --- 2. ПОДСЧЕТ АВТО, ПРОШЕДШИХ CP72 ---
+        let carsCount = 0;
+        if (q.dateFrom && q.dateTo) {
+            const cp72Where = [
+                "WC_NAME IN ('CP72')",
+                "CREATION_TIME >= ?",
+                "CREATION_TIME < DATE_ADD(?, INTERVAL 1 DAY)"
+            ];
+            const cp72Params = [q.dateFrom, q.dateTo];
+
+            if (selectedModel) {
+                cp72Where.push("MODEL = ?");
+                cp72Params.push(selectedModel);
+            }
+
+            const cp72Sql = `SELECT COUNT(DISTINCT VIN) AS CARS_COUNT FROM at_om_wiptrackinghistory WHERE ${cp72Where.join(' AND ')}`.replace(/\s+/g, ' ');
+            
+            const [countRows] = await pool.query(cp72Sql, cp72Params);
+            carsCount = countRows[0]?.CARS_COUNT || 0;
         }
 
-        return res.json({
-            rows,
-            categoryAvailable: category
+        // --- 3. ОТВЕТ ---
+        return res.json({ 
+            rows, 
+            carsCount, 
+            categoryAvailable: false // Категории отключены
         });
 
     } catch (err) {
-        console.error(
-            '[Butterfly] defect query:',
-            err.code || err.message
-        );
-
+        console.error('[Butterfly] defect query:', err.code || err.message);
         return res.status(503).json({
-            message:
-                'Не удалось прочитать дефекты из IoT. Проверьте подключение и структуру источника.'
+            message: 'Не удалось прочитать данные из IoT. Проверьте подключение и структуру источника.'
         });
     }
 });
