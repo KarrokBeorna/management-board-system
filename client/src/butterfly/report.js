@@ -13,6 +13,8 @@ export function summarize(rows, configs, model = 'JELAND J6') {
       ...part, 
       ...configs[part.model]?.[part.baseId], 
       count: 0, 
+      mappedCount: 0,    // <-- ДОБАВЛЕНО: счетчик на карте
+      unmappedCount: 0,  // <-- ДОБАВЛЕНО: счетчик вне карты
       zones: new Map() 
     }));
 
@@ -42,7 +44,6 @@ export function summarize(rows, configs, model = 'JELAND J6') {
 
     const part = byName.get(normalize(row.MODEL) + '/' + normalize(row.PART_NAME));
     
-    // Если детали нет на схеме (например, "Антиблокировочная система"), полностью игнорируем её
     if (!part) {
       continue; 
     }
@@ -54,6 +55,7 @@ export function summarize(rows, configs, model = 'JELAND J6') {
     const match = /^([A-Z])([1-9]\d?)$/.exec(coord);
     
     if (!match || match[1].charCodeAt(0) - 64 > part.columns || Number(match[2]) > part.rows) {
+      part.unmappedCount++; // <-- ДОБАВЛЕНО
       unmapped.push(row);
       continue;
     }
@@ -71,6 +73,8 @@ export function summarize(rows, configs, model = 'JELAND J6') {
     if (zone.types.get(type) > (zone.types.get(zone.topType) || 0)) {
       zone.topType = type;
     }
+    
+    part.mappedCount++; // <-- ДОБАВЛЕНО
     mapped++;
   }
   

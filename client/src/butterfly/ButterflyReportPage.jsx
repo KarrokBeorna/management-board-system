@@ -375,8 +375,17 @@ function Report({ model, rows, configs, updateConfig, configWarning, carsCount }
             <h3>Детали</h3>
             {stats.parts.map(p =>
               <button key={p.id} aria-pressed={p.id === part.id} onClick={() => choosePart(p.id)}
-                style={{ whiteSpace: 'normal', textAlign: 'left', wordBreak: 'break-word', display: 'flex', justifyContent: 'space-between' }}>
-                <span>{!model && p.model + ' · '}{p.name}</span><b>{p.count}</b>
+                style={{ whiteSpace: 'normal', textAlign: 'left', wordBreak: 'break-word', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                <span style={{ flex: 1 }}>{!model && p.model + ' · '}{p.name}</span>
+                <b style={{ display: 'flex', gap: 4, alignItems: 'center', flexShrink: 0 }}>
+                  {/* Зеленая цифра - на карте. Оранжевая - вне карты */}
+                  <span style={{ color: '#10B981' }} title="Дефекты на карте">{p.mappedCount}</span>
+                  {p.unmappedCount > 0 && (
+                    <span style={{ color: '#F59E0B', fontSize: '11px', fontWeight: 'normal' }} title="Дефекты вне карты (без координат)">
+                      (+{p.unmappedCount})
+                    </span>
+                  )}
+                </b>
               </button>
             )}
           </div>
