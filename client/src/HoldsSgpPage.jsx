@@ -423,12 +423,12 @@ export default function HoldsSgpPage() {
       'Дней от CP8': item.days_to_cp8,
       'Дней в холде': item.days_to_hold
     }));
-    
+
     const ws = XLSX.utils.json_to_sheet(exportData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'VIN по модели');
     ws['!cols'] = [{ wch: 6 }, { wch: 22 }, { wch: 14 }, { wch: 40 }, { wch: 12 }, { wch: 12 }, { wch: 20 }, { wch: 12 }, { wch: 12 }];
-    
+
     const safeTitle = modelVinsTitle.replace(/[^a-zA-Zа-яА-Я0-9]/g, '_');
     XLSX.writeFile(wb, `VIN_${safeTitle}.xlsx`);
   };
@@ -910,7 +910,7 @@ export default function HoldsSgpPage() {
                   <div key={modelFilter} style={{ backgroundColor: '#FAFBFC', borderRadius: 12, padding: 16, border: '1px solid #E5E7EB', boxShadow: '0 2px 6px rgba(0,0,0,0.02)' }}>
                     <h3 style={{ margin: '0 0 12px 0', fontSize: 16, fontWeight: 700, color: '#1F2937', borderBottom: '2px solid #2563EB', paddingBottom: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                       <span style={{ background: '#2563EB', color: 'white', borderRadius: 8, padding: '2px 12px', fontSize: 14 }}>{modelFilter}</span>
-                      <span 
+                      <span
                         style={{ fontSize: 14, fontWeight: 800, color: '#2563EB', cursor: 'pointer', textDecoration: 'underline' }}
                         onClick={() => fetchModelVins(modelFilter, null)}
                         title="Нажмите, чтобы посмотреть все VIN по модели"
@@ -927,8 +927,8 @@ export default function HoldsSgpPage() {
                       </thead>
                       <tbody>
                         {filtered.map((row, idx) => (
-                          <tr 
-                            key={idx} 
+                          <tr
+                            key={idx}
                             style={{ backgroundColor: idx % 2 === 0 ? '#FFFFFF' : '#F9FAFB', cursor: 'pointer', transition: 'background-color 0.2s' }}
                             onClick={() => fetchModelVins(modelFilter, row.issue_desc)}
                             onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#F3F4F6'}
@@ -1000,7 +1000,7 @@ export default function HoldsSgpPage() {
               </div>
             </div>
             <div style={{ fontSize: 14, color: '#4B5563', marginBottom: 16, wordBreak: 'break-word' }}>{modelVinsTitle}</div>
-            
+
             {modelVinsLoading ? (
               <div style={{ textAlign: 'center', padding: 40, color: '#6B7280' }}>Загрузка VIN...</div>
             ) : sortedModelVins.length > 0 ? (
@@ -1014,15 +1014,15 @@ export default function HoldsSgpPage() {
                       <th style={{ ...thStyle, textAlign: 'left' }}>Дата CP8</th>
                       <th style={{ ...thStyle, textAlign: 'left' }}>Дата Холда</th>
                       <th style={{ ...thStyle, textAlign: 'left' }}>Адрес на СГП</th>
-                      
-                      <th 
+
+                      <th
                         style={{ ...thStyle, textAlign: 'center', cursor: 'pointer', userSelect: 'none' }}
                         onClick={() => handleSortModelVins('days_to_cp8')}
                       >
                         Дней от CP8 {modelVinsSort.field === 'days_to_cp8' ? (modelVinsSort.direction === 'asc' ? '⬆️' : '⬇️') : '↕️'}
                       </th>
-                      
-                      <th 
+
+                      <th
                         style={{ ...thStyle, textAlign: 'center', cursor: 'pointer', userSelect: 'none' }}
                         onClick={() => handleSortModelVins('days_to_hold')}
                       >

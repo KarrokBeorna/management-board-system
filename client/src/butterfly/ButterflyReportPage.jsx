@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { summarize, number } from './report';
+import { summarize, number, currentShiftDate } from './report';
 import { MODELS } from './parts';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
@@ -15,9 +15,7 @@ const fields = [
 ];
 
 function defaults() {
-  const today = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'Europe/Moscow'
-  }).format(new Date());
+  const today = currentShiftDate();
 
   const from = new Date(today + 'T12:00:00Z');
   from.setUTCDate(from.getUTCDate() - 13);
@@ -188,13 +186,13 @@ function processRowsForTrend(rows) {
 
   rows.forEach(row => {
     if (!row.CREATION_TIME || !['A', 'B', 'C'].includes(row.SHIFT)) return;
-    const d = new Date(row.CREATION_TIME);
+    const d = new Date(row.SHIFT_DATE ? row.SHIFT_DATE + 'T12:00:00' : row.CREATION_TIME);
     if (isNaN(d)) return;
 
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, '0');
     const dayStr = String(d.getDate()).padStart(2, '0');
-    
+
     const monthKey = `${y}-${m}`;
     const dayKey = `${y}-${m}-${dayStr}`;
 
@@ -244,15 +242,15 @@ function Trend({ rows }) {
     return (
       <div className="bf-trend-panel">
         <h3>{title}</h3>
-        
+
         <ResponsiveContainer width="100%" height={220}>
           <BarChart data={displayData} margin={{ top: 20, right: 8, left: -18, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-            <XAxis 
-              dataKey="label" 
-              tick={{ fontSize: 10 }} 
-              interval={0} 
-              minTickGap={0} 
+            <XAxis
+              dataKey="label"
+              tick={{ fontSize: 10 }}
+              interval={0}
+              minTickGap={0}
               height={30}
               tickMargin={6}
             />
@@ -260,11 +258,11 @@ function Trend({ rows }) {
             <Bar dataKey="A" stackId="s" fill={colors.A} barSize={22} />
             <Bar dataKey="B" stackId="s" fill={colors.B} barSize={22} />
             <Bar dataKey="C" stackId="s" fill={colors.C} barSize={22} radius={[4, 4, 0, 0]}>
-              <LabelList 
-                dataKey="total" 
-                position="top" 
+              <LabelList
+                dataKey="total"
+                position="top"
                 style={{ fontSize: 10, fontWeight: 700, fill: '#111827' }}
-                formatter={(v) => (v !== null && v !== undefined && v > 0 ? v : '')} 
+                formatter={(v) => (v !== null && v !== undefined && v > 0 ? v : '')}
               />
             </Bar>
           </BarChart>
@@ -325,13 +323,13 @@ function Report({ model, rows, configs, updateConfig, configWarning, carsCount }
   const [partId, setPartId] = useState('');
   const [selection, setSelection] = useState(null);
   const [editing, setEditing] = useState(false);
-  
+
   const part = stats.parts.find(p => p.id === partId) || stats.parts[0];
   const zone = selection?.kind === 'zone' && part?.zones.get(selection.key);
 
   function choosePart(id) { setPartId(id); setSelection(null); setEditing(false); }
   function chooseZone(zone) { choosePart(zone.part.id); setSelection({ kind: 'zone', key: zone.coord }); }
-  
+
   function drill(next) {
     setSelection(next);
     document.getElementById('bf-records')?.scrollIntoView({ block: 'start' });
@@ -358,7 +356,7 @@ function Report({ model, rows, configs, updateConfig, configWarning, carsCount }
         </div>
       ))}
     </div>
-    
+
     <section className="bf-panel bf-map">
       <div className="bf-line">
         <div>
@@ -368,7 +366,7 @@ function Report({ model, rows, configs, updateConfig, configWarning, carsCount }
         <span className="bf-key"><i/>Количество дефектов в ячейке</span>
       </div>
       {configWarning && <p className="bf-notice" role="status">{configWarning}</p>}
-      
+
       {part && (
         <div className="bf-map-layout">
           <div className="bf-nav" style={{ maxHeight: '650px', overflowY: 'auto', paddingRight: '4px' }}>
@@ -402,11 +400,11 @@ function Report({ model, rows, configs, updateConfig, configWarning, carsCount }
               updateConfig(part.model, id, config); setEditing(false); setSelection(null);
             }}/>}
           </div>
-          
+
           <div className="bf-ranking">
             <h3>Частые зоны</h3>
             <p>Зона, основной дефект и количество записей</p>
-            {stats.zones.slice(0, 5).map(z => 
+            {stats.zones.slice(0, 5).map(z =>
               <button key={z.part.id + z.coord} onClick={() => chooseZone(z)} aria-pressed={zone === z}>
                 <span className="bf-tag">{z.coord}</span>
                 <span>{z.part.name}<small>{z.topType}</small></span>
@@ -441,24 +439,24 @@ export default function ButterflyReportPage() {
   useEffect(() => {
     const controller = new AbortController();
     const opts = { signal: controller.signal };
-    
+
     setData(null); setError(''); setConfigWarning('');
-    
+
     const q = new URLSearchParams(Object.entries(applied).filter(([, value]) => value));
     const requested = MODELS.filter(m => !applied.model || m === applied.model.trim().toUpperCase());
-    
+
     const config = Promise.all(requested.map(async model => [model,
       await json('/config?model=' + encodeURIComponent(model), opts).catch(err => ({ warning: err.message }))]));
-      
+
     Promise.all([json('/data?' + q, opts), config]).then(([result, config]) => {
       if (controller.signal.aborted) return;
       setConfigs(Object.fromEntries(config));
       setConfigWarning(config.filter(([, value]) => value.warning).map(([m]) => m + ': заводская сетка').join('; '));
       setData(result);
-    }).catch(err => { 
-      if (!controller.signal.aborted) setError(err.message); 
+    }).catch(err => {
+      if (!controller.signal.aborted) setError(err.message);
     });
-    
+
     return () => controller.abort();
   }, [applied]);
 
@@ -471,19 +469,19 @@ export default function ButterflyReportPage() {
         </div>
         <button onClick={() => setApplied({ ...applied })}>↻ Обновить</button>
       </header>
-      
+
       <Filters filters={filters} change={setFilters} apply={f => setApplied({ ...f })} rows={data?.rows || []}/>
-      
+
       {error ? <section className="bf-panel" role="alert"><h2>Отчёт недоступен</h2><p>{error}</p></section>
         : !data ? <section className="bf-panel" role="status">Загрузка отчёта…</section>
         : <>
             {!data.rows.length && <section className="bf-panel" role="status"><h2>Дефектов не найдено</h2><p>Проверьте период и значения фильтров.</p></section>}
-            <Report 
-              model={applied.model} 
-              rows={data.rows} 
-              configs={configs} 
-              configWarning={configWarning} 
-              carsCount={data.carsCount || 0} 
+            <Report
+              model={applied.model}
+              rows={data.rows}
+              configs={configs}
+              configWarning={configWarning}
+              carsCount={data.carsCount || 0}
               updateConfig={(model, id, config) => setConfigs(prev => ({ ...prev, [model]: { ...prev[model], [id]: config } }))}
             />
           </>

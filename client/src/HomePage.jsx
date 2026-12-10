@@ -1,48 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import tablePreview from './assets/table-preview.png';
-import dailyTopPreview from './assets/daily-top-preview.png';
-import modelStatusPreview from './assets/123.png';
-import checkpointMapPreview from './assets/321.png';
-import sgpAuditPreview from './assets/sgp.png';
-import mppWeeklyPreview from './assets/mppweek.png';
-import partDefectPreview from './assets/search.png';
-import externalReportPreview from './assets/kulik.png';
-import drrReportPreview from './assets/drrall.png';
-import dailyDashboardPreview from './assets/dailyq.png';
-import externalDReportPreview from './assets/dim.png';
-import warrantyPreview from './assets/waran.png';
-import tlMapPreview from './assets/tlmap.png';
-import HoldsSgpPage from './assets/hold.png';
-import sgpManagementPreview from './assets/cp8.png';
-import DrrCp7DashboardPage from './assets/cp7drr.png';
-import cp7historyPreview from './assets/cp7hist.png';
-import DrrCp8DashboardPage from './assets/cp8drr.png';
-import drrTestlinePreview from './assets/tldrr.png';
-import DrrPIPDashboardPage from './assets/drrpip.png';
-import electronicsPreview from './assets/elec.png';
-import brigPreview from './assets/briga.png';
-import RemPreview from './assets/remzs.png';
-import VehPreview from './assets/repai.png';
-import drrWtPortalPreview from './assets/cp8drr.png';
-import drrCp6Preview from './assets/drrcp6.png';
-import drrCp5Preview from './assets/drrcp5.png';
-import allDrrPreview from './assets/alldrrcomp.png';
-import vrtPreview from './assets/vrt.png';
-import drrShiftPreview from './assets/drrshift.png';
-import defectCapturePreview from './assets/defph.png';
-import lineDefectsArchivePreview from './assets/archph.png';
-import reppsPreview from './assets/repps.png';
-import voltageSpcPreview from './assets/volt.png';
-import repelecPreview from './assets/repelec.png'; 
-import drrElectronicsPreview from './assets/dshelec.png';
-import ecToolPreview from './assets/ectool.png';
-import workshopPreview from './assets/srchbd.png';
-import alignmentPreview from './assets/hunter.png';
-import repassPreview from './assets/closrate.png';
-import drrLogisticsPreview from './assets/drrlogist.png'; 
-import butterflyPreview from './assets/butterfly.png';
-
+import { REPORT_CARDS, DRR_CARDS, SERVICE_CARDS, favKeyOf } from './pagesCatalog';
 
 // ====== СТИЛИ ======
 const sectionStyle = {
@@ -350,84 +308,18 @@ export default function HomePage() {
   const showServices = activeTab === 'all' || activeTab === 'services';
   const showDrr = activeTab === 'all' || activeTab === 'drr';
 
-  const allReportCards = [
-    { to: "/report", imgSrc: tablePreview, caption: "Top DRR Board", accentColor: "#3B82F6" },
-    { to: "/daily-top", imgSrc: dailyTopPreview, caption: "Daily Top CP7/CP8", accentColor: "#8B5CF6" },
-    { to: "/model-status", imgSrc: modelStatusPreview, caption: "Model Status", accentColor: "#F59E0B" },
-    { to: "/mpp-weekly-top", imgSrc: mppWeeklyPreview, caption: "DRR Defects Top CP7/СP8", accentColor: "#10B981" },
-    { to: "/drr-report", imgSrc: drrReportPreview, caption: "DRR Report", accentColor: "#3B82F6" },
-    { to: "/daily-dashboard", imgSrc: dailyDashboardPreview, caption: "Daily Dashboard", accentColor: "#F59E0B" },
-    { to: "/tl-map", imgSrc: tlMapPreview, caption: "TL Map", accentColor: "#14B8A6" },
-    { to: "/drr-cp7-dashboard", imgSrc: DrrCp7DashboardPage, caption: "DRR CP7 Dashboard", accentColor: "#6366F1" },
-    { to: "/drr-cp7-history", imgSrc: cp7historyPreview, caption: "DRR CP7 History", accentColor: "#6366F1" },
-    { to: "/drr-logistics-history", imgSrc: drrLogisticsPreview, caption: "DRR Logistics History", accentColor: "#8B5CF6" },
-    //{ to: "/drr-cp8-dashboard", imgSrc: DrrCp8DashboardPage, caption: "DRR CPFinal Dashboard", accentColor: "#8B5CF6" },
-    { to: "/drr-tl-dashboard", imgSrc: drrTestlinePreview, caption: "DRR ADAS Dashboard", accentColor: "#0ea5e9" },
-    { to: "/drr-pip-dashboard", imgSrc: DrrPIPDashboardPage, caption: "DRR PIP Dashboard", accentColor: "#0EA5E9" },
-    { to: "/drr-cp7-tup", imgSrc: DrrCp7DashboardPage, caption: "DRR CP7 (Touch Up)", accentColor: "#F59E0B" },
-    { to: "/drr-wt-portal", imgSrc: drrWtPortalPreview, caption: "DRR CPFinal Dashboard", accentColor: "#0EA5E9" },//это новый спфинал
-    { to: "/defect-electronics-top", imgSrc: electronicsPreview, caption: "Electronics Defects Top", accentColor: "#8B5CF6" },
-    { to: "/remzone-work-status", imgSrc: RemPreview, caption: "Remzone Work Status", accentColor: "#8B5CF6" },
-    { to: "/vehicle-on-wheels", imgSrc: VehPreview, caption: "Vehicle on Wheels", accentColor: "#e22910" },
-    { to: "/drr-cp6", imgSrc: drrCp6Preview, caption: "DRR CP6 Dashboard", accentColor: "#0EA5E9" },
-    { to: "/drr-cp5", imgSrc: drrCp5Preview, caption: "DRR CP5 Dashboard", accentColor: "#8B5CF6" },
-    { to: "/drr-electronics-dashboard", imgSrc: drrElectronicsPreview, caption: "DRR Electronics Dashboard", accentColor: "#8B5CF6" },
-    { to: "/all-drr-dashboard", imgSrc: allDrrPreview, caption: "All DRR Dashboard", accentColor: "#0EA5E9" },
-    { to: "/drr-shift-dashboard", imgSrc: drrShiftPreview, caption: "DRR Shift Dashboard", accentColor: "#7C3AED" },
-    { to: "/repps-report", imgSrc: reppsPreview, caption: "REPPS Report", accentColor: "#EC4899" },
-    { to: "/voltage-spc", imgSrc: voltageSpcPreview, caption: "Voltage SPC Report", accentColor: "#0bf52a" },
-    { to: "/repelec-report", imgSrc: repelecPreview, caption: "REPELEC Report", accentColor: "#F59E0B" },
-    { to: "/ec-tool-report", imgSrc: ecToolPreview, caption: "EC Tool Report", accentColor: "#2e0bf5" },
-    { to: "/alignment-report", imgSrc: alignmentPreview, caption: "Hunter Развал", accentColor: "#F59E0B" },
-    { to: "/repass-closure-rate", imgSrc: repassPreview, caption: "Repass Closure Rate", accentColor: "#DC2626" },
-    { to: "/butterfly-report", imgSrc: butterflyPreview, caption: "Butterfly Quality Report", accentColor: "#EC4899" },
-  ];
-
-  const allServiceCards = [
-    { to: "/sgp-audit", imgSrc: sgpAuditPreview, caption: "СГП Audit", accentColor: "#10B981" },
-    { to: "/sgp-management", imgSrc: sgpManagementPreview, caption: "СГП Management", accentColor: "#10B981" },
-    { to: "/part-defect-search", imgSrc: partDefectPreview, caption: "Part/Defect Search", accentColor: "#3B82F6" },
-    { to: "http://10.27.195.25:5174/time-at-points", imgSrc: externalDReportPreview, caption: "Chekpoint Passage", accentColor: "#F59E0B" },
-    { to: "/warranty", imgSrc: warrantyPreview, caption: "Warranty", accentColor: "#10B981" },
-    { to: "/holds-sgp", imgSrc: HoldsSgpPage, caption: "Holds СГП", accentColor: "#EF4444" },
-    { to: "http://10.27.195.16/reports/024", imgSrc: externalReportPreview, caption: "DRR по заводу", accentColor: "#EF4444" },
-    { to: "/brigade-report", imgSrc: brigPreview, caption: "Brigade Report Service", accentColor: "#3B82F6" },
-    { to: "/vrt-report", imgSrc: vrtPreview, caption: "VRT Report Service", accentColor: "#7C3AED" },
-    { to: "http://10.27.195.25:30000/defect-capture", imgSrc: defectCapturePreview, caption: "Defect Capture", accentColor: "#10B981" },
-    { to: "http://10.27.195.25:30000/line-defects-archive", imgSrc: lineDefectsArchivePreview, caption: "Line Defects Archive", accentColor: "#10B981" },
-    { to: "/workshop-update", imgSrc: workshopPreview, caption: "Workshop (Справочники)", accentColor: "#10B981" },
-  ];
-
-  // DRR-отчёты выносим в отдельную вкладку
-  const DRR_ROUTES = [
-    '/drr-cp7-dashboard',
-    '/drr-wt-portal',
-    '/drr-tl-dashboard',
-    '/vehicle-on-wheels',
-    '/drr-pip-dashboard',
-    '/drr-cp6',
-    '/drr-cp5',
-    '/all-drr-dashboard',
-    '/drr-shift-dashboard',
-    '/drr-cp7-tup',
-    '/drr-electronics-dashboard'
-  ];
-
-  const allDrrCards = allReportCards.filter(card => DRR_ROUTES.includes(card.to));
-
   const filterCards = (cards) => {
     return cards.filter(card => card.caption.toLowerCase().includes(searchTerm.trim().toLowerCase()));
   };
 
   // Общие "Отчёты" без DRR-карточек (чтобы не было дублирования)
-  const filteredReportCards = filterCards(allReportCards)
-    .filter(card => !DRR_ROUTES.includes(card.to));
-  const filteredServiceCards = filterCards(allServiceCards);
-  const filteredDrrCards = filterCards(allDrrCards);
+  const filteredReportCards = filterCards(REPORT_CARDS);
+  const filteredServiceCards = filterCards(SERVICE_CARDS);
+  const filteredDrrCards = filterCards(DRR_CARDS);
 
-  const favoriteReportCards = filteredReportCards.filter(card => favorites.includes(card.to));
-  const favoriteServiceCards = filteredServiceCards.filter(card => favorites.includes(card.to));
-  const favoriteDrrCards = filteredDrrCards.filter(card => favorites.includes(card.to));
+  const favoriteReportCards = filteredReportCards.filter(card => favorites.includes(favKeyOf(card)));
+  const favoriteServiceCards = filteredServiceCards.filter(card => favorites.includes(favKeyOf(card)));
+  const favoriteDrrCards = filteredDrrCards.filter(card => favorites.includes(favKeyOf(card)));
 
   return (
     <div style={{ padding: 40, fontFamily: 'Inter, Segoe UI, Arial, sans-serif', maxWidth: 1300, margin: '0 auto' }}>
@@ -481,25 +373,25 @@ export default function HomePage() {
             {favoriteDrrCards.map(card => (
               <ReportCard
                 key={card.to}
-                {...card}
+                {...card} imgSrc={card.img} accentColor={card.accent}
                 isFavorite={true}
-                onToggleFavorite={toggleFavorite}
+                onToggleFavorite={() => toggleFavorite(favKeyOf(card))}
               />
             ))}
             {favoriteReportCards.map(card => (
               <ReportCard
                 key={card.to}
-                {...card}
+                {...card} imgSrc={card.img} accentColor={card.accent}
                 isFavorite={true}
-                onToggleFavorite={toggleFavorite}
+                onToggleFavorite={() => toggleFavorite(favKeyOf(card))}
               />
             ))}
             {favoriteServiceCards.map(card => (
               <ReportCard
                 key={card.to}
-                {...card}
+                {...card} imgSrc={card.img} accentColor={card.accent}
                 isFavorite={true}
-                onToggleFavorite={toggleFavorite}
+                onToggleFavorite={() => toggleFavorite(favKeyOf(card))}
               />
             ))}
           </div>
@@ -518,9 +410,9 @@ export default function HomePage() {
           {filteredReportCards.map(card => (
             <ReportCard
               key={card.to}
-              {...card}
-              isFavorite={favorites.includes(card.to)}
-              onToggleFavorite={toggleFavorite}
+              {...card} imgSrc={card.img} accentColor={card.accent}
+              isFavorite={favorites.includes(favKeyOf(card))}
+              onToggleFavorite={() => toggleFavorite(favKeyOf(card))}
             />
           ))}
         </div>
@@ -543,9 +435,9 @@ export default function HomePage() {
           {filteredDrrCards.map(card => (
             <ReportCard
               key={card.to}
-              {...card}
-              isFavorite={favorites.includes(card.to)}
-              onToggleFavorite={toggleFavorite}
+              {...card} imgSrc={card.img} accentColor={card.accent}
+              isFavorite={favorites.includes(favKeyOf(card))}
+              onToggleFavorite={() => toggleFavorite(favKeyOf(card))}
             />
           ))}
         </div>
@@ -568,9 +460,9 @@ export default function HomePage() {
           {filteredServiceCards.map(card => (
             <ReportCard
               key={card.to}
-              {...card}
-              isFavorite={favorites.includes(card.to)}
-              onToggleFavorite={toggleFavorite}
+              {...card} imgSrc={card.img} accentColor={card.accent}
+              isFavorite={favorites.includes(favKeyOf(card))}
+              onToggleFavorite={() => toggleFavorite(favKeyOf(card))}
             />
           ))}
         </div>

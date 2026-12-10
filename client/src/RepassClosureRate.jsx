@@ -124,7 +124,7 @@ export default function RepassClosureRate() {
     setModalVins([]);
     setModalMeta({ period: p.label, category, shift });
     setModalPage(1); // Сброс страницы при открытии
-    
+
     const params = new URLSearchParams({
       startDate: p.startDate,
       endDate: p.endDate,
@@ -171,7 +171,7 @@ export default function RepassClosureRate() {
   // Отрисовка графика по сменам
   const renderShiftChart = (points) => {
     if (!points.length) return <p style={{ padding: 16, color: '#6B7280', textAlign: 'center', fontSize: 13 }}>Нет данных</p>;
-    
+
     const maxTotal = Math.max(...points.map(p => (p.shiftA_rep||0) + (p.shiftA_other||0) + (p.shiftB_rep||0) + (p.shiftB_other||0)), 1);
     const separatorValue = maxTotal * 0.02;
 
@@ -181,7 +181,7 @@ export default function RepassClosureRate() {
       const bRep = Number(p.shiftB_rep) || 0;
       const bOther = Number(p.shiftB_other) || 0;
       const total = aRep + aOther + bRep + bOther;
-      
+
       return {
         ...p,
         displayLabel: shortenLabel(p.label, p.type),
@@ -200,7 +200,7 @@ export default function RepassClosureRate() {
           <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
           <XAxis dataKey="displayLabel" tick={{ fontSize: 10 }} interval={0} height={28} />
           <YAxis domain={[0, 'auto']} tick={{ fontSize: 10 }} allowDecimals={false} width={30} />
-          <Tooltip 
+          <Tooltip
             labelFormatter={(val, payload) => payload?.[0]?.payload?.label || val}
             formatter={(value, name) => {
               if (name === 'separator') return null;
@@ -410,7 +410,7 @@ export default function RepassClosureRate() {
       ) : period === 'all' ? (
         <div style={cardStyle}>
           <h2 style={reportHeaderStyle}>Динамика по категориям и сменам</h2>
-          
+
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 2.3fr)', gap: 16, alignItems: 'stretch' }}>
             {renderSection('📅 3 месяца', groupedByType.months, '#0EA5E9')}
             {renderSection('📆 4 недели',  groupedByType.weeks,  '#14B8A6')}
@@ -433,7 +433,7 @@ export default function RepassClosureRate() {
           </div>
           <div style={dashDividerStyle} />
           {renderShiftTable(chartData)}
-          
+
           <h2 style={{ ...reportHeaderStyle, marginTop: 30 }}>Динамика по сменам (A и B)</h2>
           <div>{renderShiftChart(chartData)}</div>
         </div>
@@ -443,7 +443,7 @@ export default function RepassClosureRate() {
       {modalOpen && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15,23,42,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '10px' }} onClick={() => setModalOpen(false)}>
           <div style={{ backgroundColor: '#FFFFFF', borderRadius: 14, padding: 20, width: '100%', maxWidth: '95vw', maxHeight: '90vh', display: 'flex', flexDirection: 'column', boxShadow: '0 25px 50px rgba(0,0,0,0.25)' }} onClick={(e) => e.stopPropagation()}>
-            
+
             {/* Шапка модалки со статистикой */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
               <div>
@@ -471,7 +471,7 @@ export default function RepassClosureRate() {
               <p style={{ padding: 40, textAlign: 'center', color: '#6B7280' }}>Нет данных</p>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
-                
+
                 {/* Таблица с данными */}
                 <div style={{ overflowY: 'auto', flex: 1, border: '1px solid #E5E7EB', borderRadius: 8 }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
@@ -514,25 +514,25 @@ export default function RepassClosureRate() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16, paddingTop: 12, borderTop: '1px solid #E5E7EB' }}>
                     <span style={{ fontSize: 14, color: '#6B7280' }}>Всего: {modalVins.length} записей</span>
                     <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-                      <button 
-                        onClick={() => setModalPage(p => Math.max(1, p - 1))} 
-                        disabled={modalPage === 1} 
-                        style={{ 
-                          padding: '8px 20px', borderRadius: 8, border: 'none', 
-                          background: modalPage === 1 ? '#E5E7EB' : '#2563EB', color: 'white', 
-                          fontWeight: 600, fontSize: 14, cursor: modalPage === 1 ? 'not-allowed' : 'pointer' 
+                      <button
+                        onClick={() => setModalPage(p => Math.max(1, p - 1))}
+                        disabled={modalPage === 1}
+                        style={{
+                          padding: '8px 20px', borderRadius: 8, border: 'none',
+                          background: modalPage === 1 ? '#E5E7EB' : '#2563EB', color: 'white',
+                          fontWeight: 600, fontSize: 14, cursor: modalPage === 1 ? 'not-allowed' : 'pointer'
                         }}
                       >
                         ← Назад
                       </button>
                       <span style={{ fontWeight: 600, color: '#374151' }}>{modalPage} / {totalModalPages}</span>
-                      <button 
-                        onClick={() => setModalPage(p => Math.min(totalModalPages, p + 1))} 
-                        disabled={modalPage === totalModalPages} 
-                        style={{ 
-                          padding: '8px 20px', borderRadius: 8, border: 'none', 
-                          background: modalPage === totalModalPages ? '#E5E7EB' : '#2563EB', color: 'white', 
-                          fontWeight: 600, fontSize: 14, cursor: modalPage === totalModalPages ? 'not-allowed' : 'pointer' 
+                      <button
+                        onClick={() => setModalPage(p => Math.min(totalModalPages, p + 1))}
+                        disabled={modalPage === totalModalPages}
+                        style={{
+                          padding: '8px 20px', borderRadius: 8, border: 'none',
+                          background: modalPage === totalModalPages ? '#E5E7EB' : '#2563EB', color: 'white',
+                          fontWeight: 600, fontSize: 14, cursor: modalPage === totalModalPages ? 'not-allowed' : 'pointer'
                         }}
                       >
                         Вперёд →

@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
+import {
   XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer,
   LineChart, Line, Legend, AreaChart, Area
 } from 'recharts';
 import * as XLSX from 'xlsx';
 
-const API_BASE = ''; 
+const API_BASE = '';
 
 // ===== СТИЛИ =====
 const cardStyle = { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 28, marginBottom: 24, boxShadow: '0 8px 30px rgba(0,0,0,0.06)', border: '1px solid #F0F0F5' };
@@ -42,8 +42,8 @@ const parseVal = (val) => {
 const formatDMS = (val) => {
   const num = parseVal(val);
   if (num === null) return '- - -';
-  if (num === 0) return "0°00'"; 
-  
+  if (num === 0) return "0°00'";
+
   const isNegative = num < 0;
   const absVal = Math.abs(num);
   const deg = Math.floor(absVal);
@@ -67,7 +67,7 @@ const getDiff = (val1, val2) => {
   const num1 = parseVal(val1);
   const num2 = parseVal(val2);
   if (num1 === null || num2 === null) return null;
-  return num1 - num2; 
+  return num1 - num2;
 };
 
 const getSmartVal = (after, before) => {
@@ -214,7 +214,7 @@ function VinsModal({ open, hunterVins = [], agmVins = [], hunterCars = 0, agmCar
           <h3 style={{ margin: 0, fontSize: 18, color: '#111827' }}>VIN за {label}</h3>
           <button onClick={onClose} style={{ border: 'none', background: 'transparent', fontSize: 24, cursor: 'pointer', color: '#6B7280' }}>×</button>
         </div>
-        
+
         <div style={{ fontSize: 13, color: '#6B7280', marginBottom: 12, lineHeight: 1.5 }}>
           Уникальных VIN: <b>{allVins.length}</b><br/>
           Всего замеров: <b>{hunterCars}</b> Hunter, <b>{agmCars}</b> IoT
@@ -227,19 +227,19 @@ function VinsModal({ open, hunterVins = [], agmVins = [], hunterCars = 0, agmCar
             let sourceLabel = '';
             let sourceColor = '';
             let bgColor = '';
-            
-            if (inH && inA) { 
-              sourceLabel = 'Hunter + IoT'; 
-              sourceColor = '#8B5CF6'; 
-              bgColor = '#F3E8FF'; 
-            } else if (inH) { 
-              sourceLabel = 'Hunter'; 
-              sourceColor = '#2563EB'; 
-              bgColor = '#DBEAFE'; 
-            } else { 
-              sourceLabel = 'IoT'; 
-              sourceColor = '#059669'; 
-              bgColor = '#D1FAE5'; 
+
+            if (inH && inA) {
+              sourceLabel = 'Hunter + IoT';
+              sourceColor = '#8B5CF6';
+              bgColor = '#F3E8FF';
+            } else if (inH) {
+              sourceLabel = 'Hunter';
+              sourceColor = '#2563EB';
+              bgColor = '#DBEAFE';
+            } else {
+              sourceLabel = 'IoT';
+              sourceColor = '#059669';
+              bgColor = '#D1FAE5';
             }
 
             return (
@@ -252,7 +252,7 @@ function VinsModal({ open, hunterVins = [], agmVins = [], hunterCars = 0, agmCar
             );
           })}
         </div>
-        
+
         <button onClick={handleCopy} style={{ marginTop: 16, padding: '10px 20px', borderRadius: 8, border: 'none', background: copied ? '#059669' : '#2563EB', color: 'white', fontWeight: 600, fontSize: 14, cursor: 'pointer', transition: 'background 0.2s' }}>
           {copied ? '✓ Скопировано' : '📋 Копировать список VIN'}
         </button>
@@ -334,7 +334,7 @@ const CustomTooltip = ({ active, payload, isModelView, onShowVins }) => {
 const CustomVolumeTooltip = ({ active, payload, label, onShowVins }) => {
   if (!active || !payload || !payload.length) return null;
   const data = payload[0].payload;
-  
+
   const hunterVins = data.hunter_vins || [];
   const agmVins = data.agm_vins || [];
   const uniqueVinsCount = new Set([...hunterVins, ...agmVins]).size;
@@ -342,14 +342,14 @@ const CustomVolumeTooltip = ({ active, payload, label, onShowVins }) => {
   return (
     <div style={{ backgroundColor: '#fff', padding: '12px', border: '1px solid #E5E7EB', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', fontSize: 13, userSelect: 'text', pointerEvents: 'auto' }}>
       <p style={{ margin: '0 0 4px 0', fontWeight: 700, color: '#1F2937' }}>Дата: {data.fullDate || data.date}</p>
-      
+
       <p style={{ margin: '2px 0', color: '#10b981', fontWeight: 500 }}>
         Hunter (замеров): {data.cars ?? 0}
       </p>
       <p style={{ margin: '2px 0', color: '#3b82f6', fontWeight: 500 }}>
         AGM (IoT): {data.agm_cars ?? 0}
       </p>
-      
+
       <p style={{ margin: '4px 0 2px 0', color: '#6B7280', fontSize: 11 }}>
         Уникальных VIN: {uniqueVinsCount}
       </p>
@@ -433,12 +433,12 @@ function AlignmentCharts({ chartData, showVolume = false, isModelView = false })
     return n;
   }, [chartData]);
 
-  const openVins = (hunterVins, agmVins, label, hunterCars = 0, agmCars = 0) => 
+  const openVins = (hunterVins, agmVins, label, hunterCars = 0, agmCars = 0) =>
     setVinModal({ open: true, hunterVins, agmVins, label, hunterCars, agmCars });
   const closeVins = () => setVinModal({ open: false, hunterVins: [], agmVins: [], hunterCars: 0, agmCars: 0, label: '' });
 
-  const filteredConfig = groupFilter === 'all' 
-    ? CHARTS_CONFIG 
+  const filteredConfig = groupFilter === 'all'
+    ? CHARTS_CONFIG
     : CHARTS_CONFIG.filter(c => c.group === groupFilter);
 
   const renderChartCard = (title, domain, key, norm, children) => (
@@ -452,7 +452,7 @@ function AlignmentCharts({ chartData, showVolume = false, isModelView = false })
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-      
+
       {sentinelCount > 0 && (
         <div style={{ background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: 10, padding: '10px 14px', fontSize: 13, color: '#92400E' }}>
           ⚠️ Значений <b>90°</b> исключено из линий: <b>{sentinelCount}</b>. Реальные значения видны в тултипе при клике на точку.
@@ -469,7 +469,7 @@ function AlignmentCharts({ chartData, showVolume = false, isModelView = false })
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))', gap: 20 }}>
         {filteredConfig.map((param, index) => {
           const isFirstOfGroup = index === 0 || filteredConfig[index - 1].group !== param.group;
-          
+
           return (
             <React.Fragment key={param.key}>
               {isFirstOfGroup && groupFilter === 'all' && (
@@ -483,26 +483,26 @@ function AlignmentCharts({ chartData, showVolume = false, isModelView = false })
                 </div>
               )}
               {renderChartCard(param.name, param.domain, param.key, param.norm,
-                <LineChart 
-                  data={safeData} 
+                <LineChart
+                  data={safeData}
                   onClick={() => setActiveChartId(param.key)}
-                  margin={{ top: 10, right: 20, left: 10, bottom: 0 }} 
+                  margin={{ top: 10, right: 20, left: 10, bottom: 0 }}
                   style={{ userSelect: 'none' }}
                 >
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="date" tick={{ fontSize: 11 }} minTickGap={20} />
                   <YAxis domain={param.domain} tickFormatter={(val) => formatAngle(val)} width={60} />
-                  
-                  <Tooltip 
-                    content={<CustomTooltip isModelView={isModelView} onShowVins={openVins} />} 
+
+                  <Tooltip
+                    content={<CustomTooltip isModelView={isModelView} onShowVins={openVins} />}
                     trigger="click"
                     active={activeChartId === param.key ? undefined : false}
                     wrapperStyle={{ pointerEvents: 'auto', zIndex: 1000, outline: 'none' }}
                     isAnimationActive={false}
                   />
-                  
+
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  
+
                   {param.norm && (
                     <>
                       <ReferenceLine y={param.norm[0]} stroke="#ef4444" strokeDasharray="3 3" />
@@ -524,20 +524,20 @@ function AlignmentCharts({ chartData, showVolume = false, isModelView = false })
           <h3 style={{ fontSize: 18, color: '#1F2937', marginBottom: 16, borderBottom: '2px solid #E5E7EB', paddingBottom: 8 }}>Объем прошедших авто</h3>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 20 }}>
             {renderChartCard('Количество машин по дням', [0, 'auto'], 'cars', null,
-              <AreaChart 
-                data={chartData} 
+              <AreaChart
+                data={chartData}
                 onClick={() => setActiveChartId('volume')}
-                margin={{ top: 10, right: 20, left: 10, bottom: 0 }} 
+                margin={{ top: 10, right: 20, left: 10, bottom: 0 }}
                 style={{ userSelect: 'none' }}
               >
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="date" tick={{ fontSize: 12 }} />
                 <YAxis width={40} />
-                <Tooltip 
+                <Tooltip
                   content={<CustomVolumeTooltip onShowVins={openVins} />}
                   trigger="click"
                   active={activeChartId === 'volume' ? undefined : false}
-                  isAnimationActive={false} 
+                  isAnimationActive={false}
                   wrapperStyle={{ pointerEvents: 'auto', zIndex: 1000, outline: 'none' }}
                 />
                 <Area type="monotone" dataKey="cars" name="Кол-во машин (Hunter)" stroke="#10b981" fill="#d1fae5" strokeWidth={2} />
@@ -548,14 +548,14 @@ function AlignmentCharts({ chartData, showVolume = false, isModelView = false })
         </div>
       )}
 
-      <VinsModal 
-        open={vinModal.open} 
-        hunterVins={vinModal.hunterVins} 
-        agmVins={vinModal.agmVins} 
+      <VinsModal
+        open={vinModal.open}
+        hunterVins={vinModal.hunterVins}
+        agmVins={vinModal.agmVins}
         hunterCars={vinModal.hunterCars}
         agmCars={vinModal.agmCars}
-        label={vinModal.label} 
-        onClose={closeVins} 
+        label={vinModal.label}
+        onClose={closeVins}
       />
     </div>
   );
@@ -808,9 +808,9 @@ function ChartsViewVIN() {
     <div>
       <div style={{ display: 'flex', gap: 16, marginBottom: 24, flexWrap: 'wrap', backgroundColor: '#F9FAFB', padding: 16, borderRadius: 12, alignItems: 'center' }}>
         <label style={labelStyle}>🔍 VIN для анализа:
-          <input 
-            type="text" value={vin} onChange={(e) => setVin(e.target.value.toUpperCase())} onKeyDown={(e) => { if (e.key === 'Enter') loadVINData(); }} 
-            placeholder="Введите VIN" style={{ ...inputStyle, width: 300 }} 
+          <input
+            type="text" value={vin} onChange={(e) => setVin(e.target.value.toUpperCase())} onKeyDown={(e) => { if (e.key === 'Enter') loadVINData(); }}
+            placeholder="Введите VIN" style={{ ...inputStyle, width: 300 }}
           />
         </label>
         <button onClick={loadVINData} disabled={!vin.trim() || loading} style={{ ...buttonStyle, background: '#2563EB', opacity: vin.trim() ? 1 : 0.6 }}>
@@ -858,7 +858,7 @@ function TableView() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [partialMessage, setPartialMessage] = useState(null);
-  
+
   const [isDms, setIsDms] = useState(true);
 
   const data = reportsList[reportIndex];
@@ -919,7 +919,7 @@ function TableView() {
 
   const exportToExcel = () => {
     if (!data) return;
-    
+
     const fmt = (val) => isDms ? formatDMS(val) : formatDecimal(val);
     const currentAgm = agmMeasurements[agmIndex]?.values || {};
 
@@ -956,9 +956,9 @@ function TableView() {
     const beforeNum = parseVal(before);
     const minNum = parseVal(min);
     const maxNum = parseVal(max);
-    
-    const isOk = beforeNum !== null && minNum !== null && maxNum !== null 
-      ? (beforeNum >= minNum && beforeNum <= maxNum) 
+
+    const isOk = beforeNum !== null && minNum !== null && maxNum !== null
+      ? (beforeNum >= minNum && beforeNum <= maxNum)
       : null;
 
     const fmt = (val) => isDms ? formatDMS(val) : formatDecimal(val);
@@ -966,7 +966,7 @@ function TableView() {
     return (
       <tr style={{ borderBottom: '1px solid #000', textAlign: 'center', fontSize: '14px', fontFamily: '"Times New Roman", Times, serif' }}>
         <td style={{ padding: '6px', textAlign: 'right', borderRight: '1px solid #000', paddingRight: 15 }}>{label}</td>
-        
+
         <td style={{ padding: '6px', borderRight: '1px solid #000' }}>{fmt(min)}</td>
         <td style={{ padding: '6px', borderRight: '1px solid #000' }}>{fmt(max)}</td>
         <td style={{ padding: '6px', borderRight: '1px solid #000', position: 'relative' }}>
@@ -996,9 +996,9 @@ function TableView() {
     <div>
       <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <label style={labelStyle}>🔍 VIN:
-          <input 
-            type="text" value={vin} onChange={(e) => setVin(e.target.value.toUpperCase())} onKeyDown={(e) => { if (e.key === 'Enter') loadData(); }} 
-            placeholder="Полный или часть (TG049519)" style={{ ...inputStyle, width: 350 }} 
+          <input
+            type="text" value={vin} onChange={(e) => setVin(e.target.value.toUpperCase())} onKeyDown={(e) => { if (e.key === 'Enter') loadData(); }}
+            placeholder="Полный или часть (TG049519)" style={{ ...inputStyle, width: 350 }}
           />
         </label>
         <button onClick={loadData} disabled={!vin.trim() || loading} style={{ ...buttonStyle, background: '#2563EB', opacity: vin.trim() ? 1 : 0.6 }}>
@@ -1069,7 +1069,7 @@ function TableView() {
               VIN: {data.requestedVin || data.vin} | Модель: {data.full_model_name ? data.full_model_name.replace('AGM>', '').trim() : '-'} | Дата Hunter: {data.begin_date || '-'}
               {agmMeasurements[agmIndex]?.creation_time && ` | Замер IoT: ${agmMeasurements[agmIndex].creation_time}`}
             </div>
-            
+
             <table style={{ width: '100%', borderCollapse: 'collapse', border: '2px solid #000' }}>
               <thead style={{ fontSize: '14px', fontFamily: '"Times New Roman", Times, serif' }}>
                 <tr>
@@ -1093,33 +1093,33 @@ function TableView() {
               </thead>
               <tbody>
                 <tr><td colSpan={8} style={{ textAlign: 'center', fontWeight: 'bold', padding: '6px', backgroundColor: '#e5e7eb', borderBottom: '1px solid #000', fontFamily: '"Times New Roman", Times, serif', fontSize: '16px' }}>Передний мост</td></tr>
-                
+
                 <TableRow label="Развал: левый" before={data.f_camber_l_before} after={data.f_camber_l_after} min={data.f_camber_l_min} max={data.f_camber_l_max} iotName={IoT.f_camber_l} iotValue={agm.f_camber_l} agmResult={agm.f_camber_l_result} />
                 <TableRow label="Развал: правый" before={data.f_camber_r_before} after={data.f_camber_r_after} min={data.f_camber_l_min} max={data.f_camber_l_max} iotName={IoT.f_camber_r} iotValue={agm.f_camber_r} agmResult={agm.f_camber_r_result} />
                 <TableRow label="Развал: разница" before={getDiff(data.f_camber_l_before, data.f_camber_r_before)} after={getDiff(data.f_camber_l_after, data.f_camber_r_after)} min={-0.5} max={0.5} iotName={IoT.f_camber_diff} iotValue={getDiff(agm.f_camber_l, agm.f_camber_r)} agmResult={agm.f_camber_diff_result} />
-                
+
                 <TableRow label="Схождение: левое" before={data.f_toe_l_before} after={data.f_toe_l_after} min={data.f_toe_l_min} max={data.f_toe_l_max} iotName={IoT.f_toe_l} iotValue={agm.f_toe_l} agmResult={agm.f_toe_l_result} />
                 <TableRow label="Схождение: правое" before={data.f_toe_r_before} after={data.f_toe_r_after} min={data.f_toe_l_min} max={data.f_toe_l_max} iotName={IoT.f_toe_r} iotValue={agm.f_toe_r} agmResult={agm.f_toe_r_result} />
                 <TableRow label="Схождение: суммарное" before={data.f_toe_total_before} after={data.f_toe_total_after} min={data.f_toe_total_min} max={data.f_toe_total_max} iotName={IoT.f_toe_total} iotValue={agm.f_toe_total} agmResult={agm.f_toe_total_result} />
-                
+
                 <TableRow label="Продольный наклон шкворня: левый" before={data.f_caster_l_before} after={data.f_caster_l_after} min={data.f_caster_l_min} max={data.f_caster_l_max} iotName={IoT.f_caster_l} iotValue={agm.f_caster_l} agmResult={agm.f_caster_l_result} />
                 <TableRow label="Продольный наклон шкворня: правый" before={data.f_caster_r_before} after={data.f_caster_r_after} min={data.f_caster_l_min} max={data.f_caster_l_max} iotName={IoT.f_caster_r} iotValue={agm.f_caster_r} agmResult={agm.f_caster_r_result} />
                 <TableRow label="Продольный наклон шкворня: разница" before={getDiff(data.f_caster_l_before, data.f_caster_r_before)} after={getDiff(data.f_caster_l_after, data.f_caster_r_after)} min={null} max={null} iotName={IoT.f_caster_diff} iotValue={getDiff(agm.f_caster_l, agm.f_caster_r)} agmResult={agm.f_caster_diff_result} />
-                
+
                 <TableRow label="Поперечный наклон шкворня: левый" before={data.f_kpi_l_before} after={data.f_kpi_l_after} min={data.f_kpi_l_min} max={data.f_kpi_l_max} iotName={IoT.f_kpi_l} iotValue={agm.f_kpi_l} agmResult={agm.f_kpi_l_result} />
                 <TableRow label="Поперечный наклон шкворня: правый" before={data.f_kpi_r_before} after={data.f_kpi_r_after} min={data.f_kpi_l_min} max={data.f_kpi_l_max} iotName={IoT.f_kpi_r} iotValue={agm.f_kpi_r} agmResult={agm.f_kpi_r_result} />
                 <TableRow label="Поперечный наклон шкворня: разница" before={getDiff(data.f_kpi_l_before, data.f_kpi_r_before)} after={getDiff(data.f_kpi_l_after, data.f_kpi_r_after)} min={null} max={null} iotName={IoT.f_kpi_diff} iotValue={getDiff(agm.f_kpi_l, agm.f_kpi_r)} agmResult={agm.f_kpi_diff_result} />
 
                 <tr><td colSpan={8} style={{ textAlign: 'center', fontWeight: 'bold', padding: '6px', backgroundColor: '#e5e7eb', borderBottom: '1px solid #000', borderTop: '1px solid #000', fontFamily: '"Times New Roman", Times, serif', fontSize: '16px' }}>Задний мост</td></tr>
-                
+
                 <TableRow label="Развал: левый" before={data.r_camber_l_before} after={data.r_camber_l_after} min={data.r_camber_l_min} max={data.r_camber_l_max} iotName={IoT.r_camber_l} iotValue={agm.r_camber_l} agmResult={agm.r_camber_l_result} />
                 <TableRow label="Развал: правый" before={data.r_camber_r_before} after={data.r_camber_r_after} min={data.r_camber_l_min} max={data.r_camber_l_max} iotName={IoT.r_camber_r} iotValue={agm.r_camber_r} agmResult={agm.r_camber_r_result} />
                 <TableRow label="Развал: разница" before={getDiff(data.r_camber_l_before, data.r_camber_r_before)} after={getDiff(data.r_camber_l_after, data.r_camber_r_after)} min={-0.5} max={0.5} iotName={IoT.r_camber_diff} iotValue={getDiff(agm.r_camber_l, agm.r_camber_r)} agmResult={agm.r_camber_diff_result} />
-                
+
                 <TableRow label="Схождение: левое" before={data.r_toe_l_before} after={data.r_toe_l_after} min={data.r_toe_l_min} max={data.r_toe_l_max} iotName={IoT.r_toe_l} iotValue={agm.r_toe_l} agmResult={agm.r_toe_l_result} />
                 <TableRow label="Схождение: правое" before={data.r_toe_r_before} after={data.r_toe_r_after} min={data.r_toe_l_min} max={data.r_toe_l_max} iotName={IoT.r_toe_r} iotValue={agm.r_toe_r} agmResult={agm.r_toe_r_result} />
                 <TableRow label="Схождение: суммарное" before={data.r_toe_total_before} after={data.r_toe_total_after} min={data.r_toe_total_min} max={data.r_toe_total_max} iotName={IoT.r_toe_total} iotValue={agm.r_toe_total} agmResult={agm.r_toe_total_result} />
-                
+
                 <TableRow label="Угол движения" before={data.r_thrust_before} after={data.r_thrust_after} min={null} max={null} iotName={IoT.r_thrust} iotValue={agm.r_thrust} agmResult={agm.r_thrust_result} />
               </tbody>
             </table>

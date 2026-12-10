@@ -1,0 +1,32 @@
+{
+  "id": "/search-engine",
+  "name": "MBS Search",
+  "short_name": "MBS Search",
+  "description": "Search, questions and dashboards on your company's databases",
+  "start_url": "/search-engine",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0f1e",
+  "theme_color": "#0a0f1e",
+  "icons": [
+    {
+      "src": "/ncode/icons/ncode-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ncode/icons/ncode-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ncode/icons/ncode-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

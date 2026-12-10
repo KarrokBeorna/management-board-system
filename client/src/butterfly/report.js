@@ -6,19 +6,28 @@ const normalizeZone = value => String(value ?? '').trim().toUpperCase();
 export const mppKey = row => JSON.stringify([row.MODEL, row.PART_NAME, row.PROBLEM_TYPE]);
 export const number = value => value.toLocaleString('ru-RU');
 
+export function currentShiftDate(now = new Date()) {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' })
+    .format(new Date(now.getTime() - 91 * 60000));
+}
+
+const shiftCounts = () => ({ A: 0, B: 0, C: 0, unknown: 0 });
+
 export function summarize(rows, configs, model = 'JELAND J6') {
+  const shifts = shiftCounts();
   const parts = (model ? MODELS.filter(m => normalize(m) === normalize(model)) : MODELS)
     .flatMap(modelParts)
-    .map(part => ({ 
-      ...part, 
-      ...configs[part.model]?.[part.baseId], 
-      count: 0, 
+    .map(part => ({
+      ...part,
+      ...(configs[part.model]?.[part.baseId] ?? configs[part.baseId]),
+      shifts: shiftCounts(),
+      count: 0,
       mappedCount: 0,    // <-- ДОБАВЛЕНО: счетчик на карте
       unmappedCount: 0,  // <-- ДОБАВЛЕНО: счетчик вне карты
-      zones: new Map() 
+      zones: new Map()
     }));
 
-  const byName = new Map(parts.flatMap(part => 
+  const byName = new Map(parts.flatMap(part =>
     [part.name, ...part.aliases].map(name => [normalize(part.model) + '/' + normalize(name), part])
   ));
 
@@ -27,7 +36,7 @@ export function summarize(rows, configs, model = 'JELAND J6') {
   const unmapped = [];
   const relevantRows = [];
   let mapped = 0;
-  
+
   for (const row of rows) {
     const key = mppKey(row);
     if (!groups.has(key)) groups.set(key, { key, row, count: 0, descriptions: new Set() });
@@ -35,7 +44,9 @@ export function summarize(rows, configs, model = 'JELAND J6') {
     group.count++;
     if (row.PROBLEM_DESCRIPTION) group.descriptions.add(row.PROBLEM_DESCRIPTION);
 
-    const day = String(row.CREATION_TIME || '').slice(0, 10);
+    const crew = ['A', 'B', 'C'].includes(row.SHIFT) ? row.SHIFT : 'unknown';
+    shifts[crew]++;
+    const day = row.SHIFT_DATE || String(row.CREATION_TIME || '').slice(0, 10);
     if (day && ['A', 'B', 'C'].includes(row.SHIFT)) {
       if (!days.has(day)) days.set(day, { day, A: 0, B: 0, C: 0, count: 0 });
       days.get(day)[row.SHIFT]++;
@@ -43,49 +54,52 @@ export function summarize(rows, configs, model = 'JELAND J6') {
     }
 
     const part = byName.get(normalize(row.MODEL) + '/' + normalize(row.PART_NAME));
-    
+
     if (!part) {
-      continue; 
+      unmapped.push(row);
+      continue;
     }
-    
+
     part.count++;
+    part.shifts[crew]++;
     relevantRows.push(row);
 
     const coord = normalizeZone(row.PROBLEM_COORDINATE);
     const match = /^([A-Z])([1-9]\d?)$/.exec(coord);
-    
+
     if (!match || match[1].charCodeAt(0) - 64 > part.columns || Number(match[2]) > part.rows) {
       part.unmappedCount++; // <-- ДОБАВЛЕНО
       unmapped.push(row);
       continue;
     }
-    
+
     if (!part.zones.has(coord)) {
-      part.zones.set(coord, { part, coord, count: 0, rows: [], types: new Map(), topType: null });
+      part.zones.set(coord, { part, coord, count: 0, shifts: shiftCounts(), rows: [], types: new Map(), topType: null });
     }
-    
+
     const zone = part.zones.get(coord);
     zone.count++;
+    zone.shifts[crew]++;
     zone.rows.push(row);
-    
+
     const type = row.PROBLEM_TYPE || 'Тип не указан';
     zone.types.set(type, (zone.types.get(type) || 0) + 1);
     if (zone.types.get(type) > (zone.types.get(zone.topType) || 0)) {
       zone.topType = type;
     }
-    
+
     part.mappedCount++; // <-- ДОБАВЛЕНО
     mapped++;
   }
-  
+
   return {
     parts: parts.sort(byCount),
     zones: parts.flatMap(part => [...part.zones.values()]).sort(byCount),
     top: [...groups.values()].sort(byCount).slice(0, 10),
     days: [...days.values()].sort((a, b) => a.day.localeCompare(b.day)).slice(-14),
-    mapped, 
-    unmapped, 
-    relevantRows, 
-    vins: new Set(rows.map(r => r.VIN).filter(Boolean)).size, 
+    shifts, mapped,
+    unmapped,
+    relevantRows,
+    vins: new Set(rows.map(r => r.VIN).filter(Boolean)).size,
   };
 }

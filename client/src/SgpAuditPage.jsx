@@ -27,7 +27,7 @@ const EXCLUDED_VINS = new Set([
   'EDXDD21B1TG035626','EDXDD21BXTG031204','EDXDC24B4TG031584','EDXDD24B4TG016161',
   'EDXDB21B5TG033075','EDXDB21B3TG009213','EDXDB21B6TG023509','EDXDB21BXTG044296',
   'EDXDDB1B2TG025879','EDXDD24B6TG033267','LNNBDDGC2S245927',
-  
+
   // Новый список
   'EDXDD21B0SC059700', 'EDXDD21B6SC053061', 'EDXDD21B4SC059120', 'EDXDD21B6SC061354',
   'EDXDD21B7SC060701', 'EDXDD21B0SC060751', 'LVTDD24B6RDF18537', 'LVTDD24BXRDF18539',
@@ -44,7 +44,7 @@ const EXCLUDED_VINS = new Set([
   'EDXDD21B7SC029311', 'EDXDD21B8SG000001', 'EDXDD21B2SG700001', 'EDXDD21BXSG000002',
   'EDXDB21B4SC029296', 'EDXDD24BXSD145831', 'EDXGTB221SD831629', 'EDXDB21B5TG000979',
   'EDXDB21B1TG002888', 'EDXGTB222SD831624', 'EDXGTB228SD831630', 'EDXDD21B5SC027907',
-  
+
   // Шаттлы
   'EDXXDD21B8SG700004', 'EDXGTB22XSD831631', 'EDXGTB225SD831634', 'EDXDD24B8TG700095',
   'EDXDB21B5SC197934', 'EDXDB21BXSC197931', 'Z94G2813DMR354738', 'Z94PC814BNR000051'
@@ -1197,7 +1197,7 @@ export default function SgpAuditPage() {
                     <button onClick={() => { setBufferChartPeriod('week'); setCountInputVal(4); setBufferChartCount(4); }} style={tabStyle(bufferChartPeriod === 'week')}>Неделя</button>
                     <button onClick={() => { setBufferChartPeriod('day'); setCountInputVal(14); setBufferChartCount(14); }} style={tabStyle(bufferChartPeriod === 'day')}>День</button>
                   </div>
-                  
+
                   {bufferChartPeriod !== 'all' && (
                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#4B5563' }}>
                       Кол-во периодов:
@@ -1232,7 +1232,7 @@ export default function SgpAuditPage() {
                 <div style={{ marginBottom: 40 }}>
                   {renderBufferTrendChart(
                     `📊 Поток (${bufferChartPeriod === 'year' ? 'Год' : bufferChartPeriod === 'month' ? 'Месяц' : bufferChartPeriod === 'week' ? 'Неделя' : 'День'})`,
-                    bufferChartsData.dynFlow, 
+                    bufferChartsData.dynFlow,
                     '#FBBF24'
                   )}
                 </div>
@@ -1249,9 +1249,9 @@ export default function SgpAuditPage() {
               ) : (
                 <div style={{ marginBottom: 20 }}>
                   {renderBufferTrendChart(
-                    `📊 Остаток (${bufferChartPeriod === 'year' ? 'Год' : bufferChartPeriod === 'month' ? 'Месяц' : bufferChartPeriod === 'week' ? 'Неделя' : 'День'})`, 
-                    bufferChartsData.dynStock, 
-                    '#FB923C', 
+                    `📊 Остаток (${bufferChartPeriod === 'year' ? 'Год' : bufferChartPeriod === 'month' ? 'Месяц' : bufferChartPeriod === 'week' ? 'Неделя' : 'День'})`,
+                    bufferChartsData.dynStock,
+                    '#FB923C',
                     STOCK_THRESHOLD
                   )}
                 </div>

@@ -1,3 +1,4 @@
+import { checkPassword, passwordErrorText } from './checkPassword';
 import React, { useState, useEffect, useMemo, useRef, useCallback, memo } from 'react';
 
 const API_BASE = '';
@@ -122,16 +123,16 @@ function Toast({ message, type = 'success', onClose }) {
 }
 
 /* ===================== ТАБЛИЦА ===================== */
-const Table = memo(({ 
+const Table = memo(({
   title, totalCount, data, columns, selected, onSelect, onSelectAll, onEdit, onViewLinks, onRowClick,
-  showLinksButton, links, searchValue, onSearchChange, highlighted, focusedCode, showHideEmptyToggle, hideEmpty, onToggleHideEmpty 
+  showLinksButton, links, searchValue, onSearchChange, highlighted, focusedCode, showHideEmptyToggle, hideEmpty, onToggleHideEmpty
 }) => {
   const isAllSelected = data.length > 0 && data.every(row => selected.has(row.code));
   const tableMinWidth = showLinksButton ? 560 : 480;
 
   return (
     <div style={{ ...reportBlockStyle, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-      
+
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#1E293B' }}>{title}</div>
@@ -142,12 +143,12 @@ const Table = memo(({
             </label>
           )}
         </div>
-        
+
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%' }}>
-          <input 
-            type="text" 
-            placeholder="Фильтр..." 
-            value={searchValue} 
+          <input
+            type="text"
+            placeholder="Фильтр..."
+            value={searchValue}
             onChange={onSearchChange}
             style={{ ...inputStyle, flex: 1, padding: '8px 12px', fontSize: '0.85rem' }}
           />
@@ -169,10 +170,10 @@ const Table = memo(({
           <thead>
             <tr>
               <th style={{ ...thStyleSmall, textAlign: 'center' }} title="Выбрать все видимые">
-                <input 
-                  type="checkbox" 
-                  checked={isAllSelected} 
-                  onChange={(e) => onSelectAll(e.target.checked, data)} 
+                <input
+                  type="checkbox"
+                  checked={isAllSelected}
+                  onChange={(e) => onSelectAll(e.target.checked, data)}
                   disabled={data.length === 0}
                 />
               </th>
@@ -214,11 +215,11 @@ const Table = memo(({
               const isSameText = row.desc_text && row.code.toLowerCase() === row.desc_text.toLowerCase();
 
               return (
-                <tr 
-                  key={row.code} 
+                <tr
+                  key={row.code}
                   onClick={() => onRowClick && onRowClick(row.code)}
-                  style={{ 
-                    backgroundColor: rowBg, 
+                  style={{
+                    backgroundColor: rowBg,
                     transition: 'background-color 0.2s ease',
                     cursor: 'pointer',
                     borderLeft
@@ -232,12 +233,12 @@ const Table = memo(({
                     const isCode = c.key === 'code';
 
                     return (
-                      <td 
-                        key={c.key} 
+                      <td
+                        key={c.key}
                         style={{
                           ...tdStyleSmall,
-                          ...(isDesc 
-                            ? { whiteSpace: 'normal', wordBreak: 'normal', overflowWrap: 'break-word' } 
+                          ...(isDesc
+                            ? { whiteSpace: 'normal', wordBreak: 'normal', overflowWrap: 'break-word' }
                             : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }),
                           color: isDesc && isSameText ? '#94A3B8' : '#1E293B'
                         }}
@@ -251,12 +252,12 @@ const Table = memo(({
                   {showLinksButton && (
                     <td style={{ ...tdStyleSmall, textAlign: 'center', padding: '10px 4px' }} onClick={e => e.stopPropagation()}>
                       <span
-                        style={{ 
-                          cursor: 'pointer', padding: '4px 6px', borderRadius: 12, 
-                          background: linkCount > 0 ? '#E0F2FE' : '#F1F5F9', 
-                          color: linkCount > 0 ? '#0369A1' : '#94A3B8', 
+                        style={{
+                          cursor: 'pointer', padding: '4px 6px', borderRadius: 12,
+                          background: linkCount > 0 ? '#E0F2FE' : '#F1F5F9',
+                          color: linkCount > 0 ? '#0369A1' : '#94A3B8',
                           fontWeight: 600, fontSize: '0.75rem',
-                          display: 'inline-flex', alignItems: 'center', gap: 2, whiteSpace: 'nowrap' 
+                          display: 'inline-flex', alignItems: 'center', gap: 2, whiteSpace: 'nowrap'
                         }}
                         onClick={() => onViewLinks(row)}
                         title="Управление связями"
@@ -283,7 +284,7 @@ const Table = memo(({
 const LinkManagerModal = memo(({ partCode, draftData, onUpdateDraft, onClose }) => {
   const [incidentSearch, setIncidentSearch] = useState('');
   const [positionSearch, setPositionSearch] = useState('');
-  
+
   const debouncedIncSearch = useDebounce(incidentSearch, 200);
   const debouncedPosSearch = useDebounce(positionSearch, 200);
 
@@ -292,16 +293,16 @@ const LinkManagerModal = memo(({ partCode, draftData, onUpdateDraft, onClose }) 
 
   const availableIncidents = useMemo(() => {
     if (!debouncedIncSearch) return [];
-    return draftData.incidents.filter(i => 
-      !linkedIncidents.find(li => li.code === i.code) && 
+    return draftData.incidents.filter(i =>
+      !linkedIncidents.find(li => li.code === i.code) &&
       (i.code.toLowerCase().includes(debouncedIncSearch.toLowerCase()) || (i.desc_text || '').toLowerCase().includes(debouncedIncSearch.toLowerCase()))
     );
   }, [draftData.incidents, linkedIncidents, debouncedIncSearch]);
 
   const availablePositions = useMemo(() => {
     if (!debouncedPosSearch) return [];
-    return draftData.positions.filter(p => 
-      !linkedPositions.find(lp => lp.code === p.code) && 
+    return draftData.positions.filter(p =>
+      !linkedPositions.find(lp => lp.code === p.code) &&
       (p.code.toLowerCase().includes(debouncedPosSearch.toLowerCase()) || (p.desc_text || '').toLowerCase().includes(debouncedPosSearch.toLowerCase()))
     );
   }, [draftData.positions, linkedPositions, debouncedPosSearch]);
@@ -361,7 +362,7 @@ const LinkManagerModal = memo(({ partCode, draftData, onUpdateDraft, onClose }) 
             <button onClick={() => onUpdateDraft(prev => ({ ...prev, links: { ...prev.links, partIncidents: prev.links.partIncidents.filter(li => li.part_code !== partCode) } }))} style={{ background: 'none', border: 'none', color: '#EF4444', fontSize: '0.8rem', cursor: 'pointer' }}>Очистить все</button>
           )}
         </div>
-        
+
         <div style={{ maxHeight: 160, overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: 8, padding: 8, marginBottom: 12, background: '#F8FAFC' }}>
           {linkedIncidents.map(i => (
             <div key={i.code} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', padding: '6px 8px', borderBottom: '1px solid #E2E8F0', background: '#FFF', borderRadius: 4, marginBottom: 4 }}>
@@ -371,14 +372,14 @@ const LinkManagerModal = memo(({ partCode, draftData, onUpdateDraft, onClose }) 
           ))}
           {linkedIncidents.length === 0 && <div style={{ color: '#94A3B8', fontSize: '0.85rem', textAlign: 'center', padding: 10 }}>Нет привязанных дефектов</div>}
         </div>
-        
+
         <div style={{ position: 'relative' }} onClick={e => e.stopPropagation()}>
-          <input 
-            type="text" 
-            placeholder="🔍 Введите название или код дефекта для поиска..." 
-            value={incidentSearch} 
-            onChange={e => setIncidentSearch(e.target.value)} 
-            style={{ ...inputStyle, padding: '10px 12px', fontSize: '0.9rem', border: '1px solid #7C3AED' }} 
+          <input
+            type="text"
+            placeholder="🔍 Введите название или код дефекта для поиска..."
+            value={incidentSearch}
+            onChange={e => setIncidentSearch(e.target.value)}
+            style={{ ...inputStyle, padding: '10px 12px', fontSize: '0.9rem', border: '1px solid #7C3AED' }}
           />
           {availableIncidents.length > 0 && (
             <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, border: '1px solid #E2E8F0', borderRadius: '0 0 8px 8px', background: '#FFF', zIndex: 10, boxShadow: '0 10px 20px rgba(0,0,0,0.1)', maxHeight: 300, overflowY: 'auto' }}>
@@ -388,8 +389,8 @@ const LinkManagerModal = memo(({ partCode, draftData, onUpdateDraft, onClose }) 
                 </button>
               </div>
               {availableIncidents.slice(0, 50).map(i => (
-                <div 
-                  key={i.code} 
+                <div
+                  key={i.code}
                   onClick={() => handleAddIncident(i.code)}
                   style={{ padding: '10px 12px', cursor: 'pointer', fontSize: '0.85rem', display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9' }}
                   onMouseEnter={e => e.currentTarget.style.background = '#F8FAFC'}
@@ -411,7 +412,7 @@ const LinkManagerModal = memo(({ partCode, draftData, onUpdateDraft, onClose }) 
             <button onClick={() => onUpdateDraft(prev => ({ ...prev, links: { ...prev.links, partPositions: prev.links.partPositions.filter(lp => lp.part_code !== partCode) } }))} style={{ background: 'none', border: 'none', color: '#EF4444', fontSize: '0.8rem', cursor: 'pointer' }}>Очистить все</button>
           )}
         </div>
-        
+
         <div style={{ maxHeight: 160, overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: 8, padding: 8, marginBottom: 12, background: '#F8FAFC' }}>
           {linkedPositions.map(p => (
             <div key={p.code} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', padding: '6px 8px', borderBottom: '1px solid #E2E8F0', background: '#FFF', borderRadius: 4, marginBottom: 4 }}>
@@ -423,12 +424,12 @@ const LinkManagerModal = memo(({ partCode, draftData, onUpdateDraft, onClose }) 
         </div>
 
         <div style={{ position: 'relative' }} onClick={e => e.stopPropagation()}>
-          <input 
-            type="text" 
-            placeholder="🔍 Введите код или название локации..." 
-            value={positionSearch} 
-            onChange={e => setPositionSearch(e.target.value)} 
-            style={{ ...inputStyle, padding: '10px 12px', fontSize: '0.9rem', border: '1px solid #2563EB' }} 
+          <input
+            type="text"
+            placeholder="🔍 Введите код или название локации..."
+            value={positionSearch}
+            onChange={e => setPositionSearch(e.target.value)}
+            style={{ ...inputStyle, padding: '10px 12px', fontSize: '0.9rem', border: '1px solid #2563EB' }}
           />
           {availablePositions.length > 0 && (
             <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, border: '1px solid #E2E8F0', borderRadius: '0 0 8px 8px', background: '#FFF', zIndex: 10, boxShadow: '0 10px 20px rgba(0,0,0,0.1)', maxHeight: 300, overflowY: 'auto' }}>
@@ -438,8 +439,8 @@ const LinkManagerModal = memo(({ partCode, draftData, onUpdateDraft, onClose }) 
                 </button>
               </div>
               {availablePositions.slice(0, 50).map(p => (
-                <div 
-                  key={p.code} 
+                <div
+                  key={p.code}
                   onClick={() => handleAddPosition(p.code)}
                   style={{ padding: '10px 12px', cursor: 'pointer', fontSize: '0.85rem', display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9' }}
                   onMouseEnter={e => e.currentTarget.style.background = '#F8FAFC'}
@@ -536,7 +537,7 @@ export default function WorkshopUpdate() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  
+
   // Поиски
   const [globalSearch, setGlobalSearch] = useState('');
   const [partSearch, setPartSearch] = useState('');
@@ -566,31 +567,18 @@ export default function WorkshopUpdate() {
   const [modal, setModal] = useState(null);
   const [modalForm, setModalForm] = useState({ code: '', desc: '', cloneWithLinks: true });
   const [modalError, setModalError] = useState('');
-  
+
   const [viewLinksFor, setViewLinksFor] = useState(null);
 
   const fileInputRef = useRef(null);
 
-  // Установка масштаба 75% при открытии и фикс белой полосы
+  // Установка масштаба 75% при открытии
   useEffect(() => {
     const html = document.documentElement;
     const prevZoom = html.style.zoom;
-    
-    // Фикс белой полосы внизу экрана
-    const prevBodyBg = document.body.style.backgroundColor;
-    const prevBodyMargin = document.body.style.margin;
-    const prevBodyHeight = document.body.style.height;
-    
     html.style.zoom = '0.75';
-    document.body.style.backgroundColor = '#F8FAFC'; // Цвет нашей страницы
-    document.body.style.margin = '0';
-    document.body.style.height = '100%';
-    
     return () => {
       html.style.zoom = prevZoom;
-      document.body.style.backgroundColor = prevBodyBg;
-      document.body.style.margin = prevBodyMargin;
-      document.body.style.height = prevBodyHeight;
     };
   }, []);
 
@@ -691,13 +679,14 @@ export default function WorkshopUpdate() {
   };
 
   /* ===================== ДЕЙСТВИЯ ===================== */
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    if (password === '1234561') {
+    const result = await checkPassword('main', password);
+    if (result === 'ok') {
       setIsAuthenticated(true);
       syncAndFetch(true);
     } else {
-      setError('Неверный пароль');
+      setError(passwordErrorText(result));
     }
   };
 
@@ -835,7 +824,7 @@ export default function WorkshopUpdate() {
   };
 
   const toggleSelectPart = (code) => {
-    setFocusedRow(null);
+    setFocusedRow(null); // Сбрасываем фокус при выборе чекбокса
     const next = new Set(selectedParts);
     if (next.has(code)) next.delete(code); else next.add(code);
     setSelectedParts(next);
@@ -883,10 +872,10 @@ export default function WorkshopUpdate() {
   const handleLinkDefects = () => {
     if (selectedParts.size === 0) return showToast('Выберите хотя бы один компонент (галочкой слева)', 'error');
     if (selectedIncidents.size === 0 && selectedPositions.size === 0) return showToast('Выберите дефекты или локации для привязки', 'error');
-    
+
     const newIncidentLinks = [];
     const existingIncidentLinks = new Set(draftData.links.partIncidents.map(l => `${l.part_code}|${l.problem_code}`));
-    
+
     selectedParts.forEach(partCode => {
       selectedIncidents.forEach(incCode => {
         const key = `${partCode}|${incCode}`;
@@ -898,7 +887,7 @@ export default function WorkshopUpdate() {
 
     const newPositionLinks = [];
     const existingPositionLinks = new Set(draftData.links.partPositions.map(l => `${l.part_code}|${l.position_code}`));
-    
+
     selectedParts.forEach(partCode => {
       selectedPositions.forEach(posCode => {
         const key = `${partCode}|${posCode}`;
@@ -926,7 +915,7 @@ export default function WorkshopUpdate() {
   const handleUnlinkDefects = () => {
     if (selectedParts.size === 0) return showToast('Выберите хотя бы один компонент', 'error');
     if (selectedIncidents.size === 0 && selectedPositions.size === 0) return showToast('Выберите хотя бы один дефект или локацию', 'error');
-    
+
     let removedInc = 0;
     let removedPos = 0;
 
@@ -980,14 +969,21 @@ export default function WorkshopUpdate() {
     }
   };
 
-    const handleExport = async () => {
+  const handleReset = () => {
+    if (!window.confirm('Отменить все изменения?')) return;
+    setDraftData(JSON.parse(JSON.stringify(originalData)));
+    clearSelection();
+    showToast('Изменения отменены', 'info');
+  };
+
+  const handleExport = async () => {
     if (hasChanges) {
       const saved = await handleSave(true);
       if (!saved) return;
     }
 
     let check = { readyToExport: true, unmappedPositions: [], lostLinks: 0 };
-    
+
     // Пытаемся сделать проверку, но если её нет (404) или она падает — просто пропускаем
     try {
       const res = await fetch(`${API_BASE}/api/workshop/export-check`);
@@ -999,7 +995,7 @@ export default function WorkshopUpdate() {
     } catch (err) {
       console.warn('⚠️ Ошибка сети при проверке (export-check). Пропускаем проверку.');
     }
-    
+
     if (!check.readyToExport && check.unmappedPositions && check.unmappedPositions.length > 0) {
       const preview = check.unmappedPositions.slice(0, 5).map(p => `  • ${p.code}`).join('\n');
       const msg = `⚠️ ${check.unmappedPositions.length} текстовых позиций без кода.\nСвязей будет потеряно: ${check.lostLinks}.\n\nБез кода:\n${preview}${check.unmappedPositions.length > 5 ? '\n  ...' : ''}\n\nВсё равно выгрузить ZIP?`;
@@ -1009,7 +1005,7 @@ export default function WorkshopUpdate() {
     setLoading(true);
     try {
       const res = await fetch(`${API_BASE}/api/workshop/export`);
-      
+
       // Если сервер вернул 404, 500 или другую ошибку
       if (!res.ok) {
         let errMsg = `Ошибка сервера (${res.status}) при скачивании файла`;
@@ -1019,7 +1015,7 @@ export default function WorkshopUpdate() {
         } catch (e) {}
         throw new Error(errMsg);
       }
-      
+
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1029,7 +1025,7 @@ export default function WorkshopUpdate() {
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
-      
+
       showToast('ZIP-архив успешно скачан', 'success');
     } catch (err) {
       showToast(err.message, 'error');
@@ -1087,7 +1083,7 @@ export default function WorkshopUpdate() {
 
     if (debouncedGlobalSearch.trim()) {
       const q = debouncedGlobalSearch.toLowerCase().trim();
-      
+
       const matchedParts = draftData.parts.filter(p => p.code.toLowerCase().includes(q) || (p.desc_text || '').toLowerCase().includes(q));
       const matchedPartCodes = new Set(matchedParts.map(p => p.code));
 
@@ -1133,11 +1129,11 @@ export default function WorkshopUpdate() {
       });
     };
 
-    return { 
-      parts: sortByHighlight(parts, highlightedParts, focusedRow?.type === 'part' ? focusedRow.code : null), 
-      incidents: sortByHighlight(incidents, highlightedIncidents, focusedRow?.type === 'incident' ? focusedRow.code : null), 
-      positions: sortByHighlight(positions, highlightedPositions, focusedRow?.type === 'position' ? focusedRow.code : null), 
-      links: draftData.links 
+    return {
+      parts: sortByHighlight(parts, highlightedParts, focusedRow?.type === 'part' ? focusedRow.code : null),
+      incidents: sortByHighlight(incidents, highlightedIncidents, focusedRow?.type === 'incident' ? focusedRow.code : null),
+      positions: sortByHighlight(positions, highlightedPositions, focusedRow?.type === 'position' ? focusedRow.code : null),
+      links: draftData.links
     };
   }, [draftData, debouncedGlobalSearch, debouncedPartSearch, debouncedIncidentSearch, debouncedPositionSearch, hideEmptyParts, highlightedParts, highlightedIncidents, highlightedPositions, focusedRow]);
 
@@ -1160,7 +1156,7 @@ export default function WorkshopUpdate() {
 
   if (!isAuthenticated) {
     return (
-      <div style={{ ...containerStyle, alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
+      <div style={{ ...containerStyle, alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ ...reportBlockStyle, width: 400, textAlign: 'center' }}>
           <h2 style={{ color: '#1E293B', marginBottom: 20 }}>Вход в Workshop Service</h2>
           <form onSubmit={handleLogin}>
@@ -1178,17 +1174,17 @@ export default function WorkshopUpdate() {
       <div style={headerStyle}>
         <h1 style={titleStyle}>Обновление справочников</h1>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <input 
-            type="text" 
-            placeholder="🔍 Общий поиск (связи)..." 
-            value={globalSearch} 
+          <input
+            type="text"
+            placeholder="🔍 Общий поиск (связи)..."
+            value={globalSearch}
             onChange={e => {
               setGlobalSearch(e.target.value);
               setPartSearch('');
               setIncidentSearch('');
               setPositionSearch('');
-            }} 
-            style={{ ...inputStyle, width: 250 }} 
+            }}
+            style={{ ...inputStyle, width: 250 }}
           />
           <button onClick={() => syncAndFetch()} style={filterButtonStyle(false)} disabled={loading}>🔄 Обновить из IOT</button>
           <button onClick={() => fileInputRef.current?.click()} style={filterButtonStyle(false, '#8B5CF6')}>📥 Импорт</button>
@@ -1214,40 +1210,40 @@ export default function WorkshopUpdate() {
           <button onClick={() => openAddModal('part')} style={filterButtonStyle(false, '#475569')}>➕ Компонент</button>
           <button onClick={() => openAddModal('incident')} style={filterButtonStyle(false, '#475569')}>➕ Дефект</button>
           <div style={{ width: 1, height: 32, background: '#CBD5E1', margin: '0 4px' }} />
-          
-          <button 
+
+          <button
             onClick={() => {
               if (!canClone) return showToast('Выберите один компонент', 'error');
               const part = draftData.parts.find(p => p.code === Array.from(selectedParts)[0]);
               if (part) openCloneModal(part);
-            }} 
-            style={filterButtonStyle(false, canClone ? '#2563EB' : '#94A3B8')} 
+            }}
+            style={filterButtonStyle(false, canClone ? '#2563EB' : '#94A3B8')}
             disabled={!canClone}
             title={!canClone ? "Выберите один компонент для клонирования" : "Клонировать выбранный компонент"}
           >
             👯 Клонировать
           </button>
 
-          <button 
-            onClick={handleLinkDefects} 
-            style={filterButtonStyle(false, '#7C3AED')} 
+          <button
+            onClick={handleLinkDefects}
+            style={filterButtonStyle(false, '#7C3AED')}
             title="Создать связи между выделенными компонентами и дефектами/локациями"
           >
             🔗 Привязать {potentialLinksCount > 0 && `(${potentialLinksCount})`}
           </button>
-          
-          <button 
-            onClick={handleUnlinkDefects} 
-            style={filterButtonStyle(false, existingLinksCount > 0 ? '#EF4444' : '#94A3B8')} 
+
+          <button
+            onClick={handleUnlinkDefects}
+            style={filterButtonStyle(false, existingLinksCount > 0 ? '#EF4444' : '#94A3B8')}
             disabled={existingLinksCount === 0}
             title={existingLinksCount === 0 ? "Нет выбранных связей для отвязки" : "Удалить связи"}
           >
             ✂️ Отвязать {existingLinksCount > 0 && `(${existingLinksCount})`}
           </button>
 
-          <button 
-            onClick={clearSelection} 
-            style={filterButtonStyle(false, hasSelection ? '#64748B' : '#F1F5F9')} 
+          <button
+            onClick={clearSelection}
+            style={filterButtonStyle(false, hasSelection ? '#64748B' : '#F1F5F9')}
             disabled={!hasSelection}
             title="Сбросить все галочки"
           >
@@ -1256,9 +1252,9 @@ export default function WorkshopUpdate() {
 
           <button
             onClick={() => setShowHelp(!showHelp)}
-            style={{ 
-              ...filterButtonStyle(showHelp, '#1E293B'), 
-              width: '42px', height: '42px', padding: 0, borderRadius: '50%', 
+            style={{
+              ...filterButtonStyle(showHelp, '#1E293B'),
+              width: '42px', height: '42px', padding: 0, borderRadius: '50%',
               fontWeight: 900, fontSize: '1.2rem', marginLeft: 'auto',
               display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
             }}
@@ -1267,7 +1263,7 @@ export default function WorkshopUpdate() {
             ?
           </button>
         </div>
-        
+
         {showHelp && (
           <div style={{ background: '#FFF', border: '1px solid #E2E8F0', padding: 16, borderRadius: 8, marginTop: 4 }}>
             <div style={{ fontSize: '0.85rem', color: '#475569', lineHeight: 1.7 }}>
@@ -1282,12 +1278,12 @@ export default function WorkshopUpdate() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 16, marginTop: 16 }}>
         <Table
-          title="Как сейчас: Компоненты" 
+          title="Как сейчас: Компоненты"
           totalCount={draftData.parts.length}
-          data={filteredData.parts} 
+          data={filteredData.parts}
           links={filteredData.links}
           columns={[{ key: 'code', label: 'Код' }, { key: 'desc_text', label: 'Описание' }]}
-          selected={selectedParts} 
+          selected={selectedParts}
           onSelect={toggleSelectPart}
           onSelectAll={(checked, rows) => handleSelectAll('part', checked, rows)}
           onRowClick={(code) => handleRowClick('part', code)}
@@ -1303,12 +1299,12 @@ export default function WorkshopUpdate() {
           onToggleHideEmpty={() => setHideEmptyParts(!hideEmptyParts)}
         />
         <Table
-          title="Как сейчас: Дефекты" 
+          title="Как сейчас: Дефекты"
           totalCount={draftData.incidents.length}
-          data={filteredData.incidents} 
+          data={filteredData.incidents}
           links={filteredData.links}
           columns={[{ key: 'code', label: 'Код' }, { key: 'desc_text', label: 'Описание' }]}
-          selected={selectedIncidents} 
+          selected={selectedIncidents}
           onSelect={toggleSelectIncident}
           onSelectAll={(checked, rows) => handleSelectAll('incident', checked, rows)}
           onRowClick={(code) => handleRowClick('incident', code)}
@@ -1319,12 +1315,12 @@ export default function WorkshopUpdate() {
           focusedCode={focusedRow?.type === 'incident' ? focusedRow.code : null}
         />
         <Table
-          title="Как сейчас: Локации" 
+          title="Как сейчас: Локации"
           totalCount={draftData.positions.length}
-          data={filteredData.positions} 
+          data={filteredData.positions}
           links={filteredData.links}
           columns={[{ key: 'code', label: 'Код' }, { key: 'desc_text', label: 'Описание' }]}
-          selected={selectedPositions} 
+          selected={selectedPositions}
           onSelect={toggleSelectPosition}
           onSelectAll={(checked, rows) => handleSelectAll('position', checked, rows)}
           onRowClick={(code) => handleRowClick('position', code)}
@@ -1385,11 +1381,11 @@ export default function WorkshopUpdate() {
       )}
 
       {viewLinksFor && (
-        <LinkManagerModal 
-          partCode={viewLinksFor} 
-          draftData={draftData} 
-          onUpdateDraft={setDraftData} 
-          onClose={() => setViewLinksFor(null)} 
+        <LinkManagerModal
+          partCode={viewLinksFor}
+          draftData={draftData}
+          onUpdateDraft={setDraftData}
+          onClose={() => setViewLinksFor(null)}
         />
       )}
 

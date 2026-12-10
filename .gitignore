@@ -7,3 +7,12 @@
 /client/package-lock.json
 *.log
 /server/.idea
+/server/recordings
+/client/dist
+/logs
+/server/data
+/docs/screenshots
+
+/.mbs-build/
+/services/ncode/.venv/
+__pycache__/

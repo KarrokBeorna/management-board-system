@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
+import { QualityPie } from './QualityChart';
 
 const API_BASE = '';
 
@@ -476,9 +476,8 @@ export default function DrrCp7DashboardPage() {
         startTime: range.start,
         endTime: range.end,
         model: defect.model,
-        part_name: defect.part_name || '',
-        problem_type: defect.problem_type || '',
-        problem_description: defect.problem_description || '', // <--- ДОБАВЛЕНО
+        part_name: defect.part_name,
+        problem_type: defect.problem_type,
       });
       const res = await fetch(`${API_BASE}/api/drr-cp7-mpp-vins?${params.toString()}`);
       if (!res.ok) throw new Error('Ошибка загрузки VIN');
@@ -662,30 +661,7 @@ export default function DrrCp7DashboardPage() {
             </div>
 
             <div style={{ position: 'relative', width: '100%', height: '500px' }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={pieData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius="75%"
-                    outerRadius="98%"
-                    paddingAngle={4}
-                    stroke="#FFFFFF"
-                    strokeWidth={4}
-                  >
-                    {pieData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    formatter={(value) => `${value.toFixed(1)}%`}
-                    contentStyle={{ fontSize: '1.8rem', borderRadius: '16px' }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
+              <QualityPie data={pieData} colors={PIE_COLORS} height="100%" outer="98%" inner="75%" format={(value) => `${value.toFixed(1)}%`} />
 
               <div style={{
                 position: 'absolute',
@@ -753,16 +729,7 @@ export default function DrrCp7DashboardPage() {
                           onClick={() => loadMppVins(defect)}
                           title="Показать VIN'ы с этим дефектом"
                         >
-                          <td style={{ 
-                            ...tdStyle, 
-                            boxShadow: idx < 3 ? 'inset 10px 0 0 #EF4444' : 'none',
-                            maxWidth: '650px',           // Ограничение по ширине
-                            whiteSpace: 'nowrap',        // Запрет переноса строк
-                            overflow: 'hidden',          // Скрытие выходящего за границы
-                            textOverflow: 'ellipsis'     // Троеточие на конце
-                          }} 
-                          title={defect.mpp}             // Показ полного текста при наведении
-                          >
+                          <td style={{ ...tdStyle, boxShadow: idx < 3 ? 'inset 10px 0 0 #EF4444' : 'none' }}>
                             {defect.mpp}
                           </td>
                           {/* Удалена ячейка Класс */}

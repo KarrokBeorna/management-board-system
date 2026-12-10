@@ -39,7 +39,7 @@ const tableHeaderStyle = { fontSize: 12, fontWeight: 700, color: '#374151', marg
 const tableWrapStyle = { marginTop: 4, border: '1px solid #E5E7EB', borderRadius: 6, overflow: 'hidden' };
 
 const shortenLabel = (label, type) => {
-  if (type === 'month') return label.split(' ')[0]; 
+  if (type === 'month') return label.split(' ')[0];
   if (type === 'week') return label.split(' ')[0];
   return label;
 };
@@ -320,12 +320,12 @@ export default function ECToolReportPage() {
     return points.map(p => {
       const cars = getCarsForPoint(p);
       const toDPU = (defects) => (cars > 0 ? (defects * 1000) / cars : 0);
-      
+
       const s = { ...p, total: isDPU ? toDPU(p.total || 0) : p.total };
       top3Tools.forEach(t => {
         s[t] = isDPU ? toDPU(p[t] || 0) : p[t];
       });
-      
+
       s.top3Sum = top3Tools.reduce((sum, t) => sum + (s[t] || 0), 0);
       return s;
     });
@@ -388,11 +388,11 @@ export default function ECToolReportPage() {
 
   const renderTop3Charts = (points) => {
     if (!points || !points.length) return <p style={{ padding: 16, color: '#6B7280', textAlign: 'center', fontSize: 13 }}>Нет данных</p>;
-    
+
     const displayData = getDisplayData(points).map(p => {
       const newP = { ...p, displayLabel: shortenLabel(p.label, p.type), displayTotal: p.top3Sum };
       const lastTool = top3Tools[top3Tools.length - 1];
-      
+
       top3Tools.forEach(t => {
         const val = Number(p[t]) || 0;
         newP[t] = (t === lastTool && val === 0) ? 0.001 : val;
