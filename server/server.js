@@ -21498,12 +21498,13 @@ app.post('/api/workshop/import', async (req, res) => {
 
 
 const MODEL = 'JELAND J6';
-const LIMIT = 200000;
 
 const SUPPORTED_MODELS = [
     'JELAND J6',
     'ESTEO MX',
-    'TENET A8'
+    'TENET A8',
+    'JELAND J7',
+    'JELAND J8'
 ];
 
 const parts = new Map(Object.entries({
@@ -21519,9 +21520,9 @@ const parts = new Map(Object.entries({
     hood: 'Капот',
     roof: 'Крыша',
     'trunk-lid': 'Крышка багажника',
+    'rear-hatch': 'Дверь багажника',
 }));
 
-// Приведение названий моделей к единому формату.
 function normalizeButterflyModel(value) {
     const model = String(value ?? '')
         .trim()
@@ -21531,18 +21532,19 @@ function normalizeButterflyModel(value) {
     const aliases = {
         'J6': 'JELAND J6',
         'JELAND J6': 'JELAND J6',
-
         'MX': 'ESTEO MX',
         'ESTEO MX': 'ESTEO MX',
-
         'A8': 'TENET A8',
         'TENET A8': 'TENET A8',
+        'J7': 'JELAND J7',
+        'JELAND J7': 'JELAND J7',
+        'J8': 'JELAND J8',
+        'JELAND J8': 'JELAND J8',
     };
 
     return aliases[model] || null;
 }
 
-// Нормализация модели непосредственно из work_order.MODEL.
 const normalizedWorkOrderModel = `
     CASE UPPER(TRIM(wo.MODEL))
         WHEN 'J6' THEN 'JELAND J6'
@@ -21551,11 +21553,30 @@ const normalizedWorkOrderModel = `
         WHEN 'ESTEO MX' THEN 'ESTEO MX'
         WHEN 'A8' THEN 'TENET A8'
         WHEN 'TENET A8' THEN 'TENET A8'
+        WHEN 'J7' THEN 'JELAND J7'
+        WHEN 'JELAND J7' THEN 'JELAND J7'
+        WHEN 'J8' THEN 'JELAND J8'
+        WHEN 'JELAND J8' THEN 'JELAND J8'
         ELSE UPPER(TRIM(wo.MODEL))
     END
 `;
 
-// В ранние часы понедельника вечерняя смена относится к воскресенью.
+const normalizedTrackingModel = `
+    CASE UPPER(TRIM(MODEL))
+        WHEN 'J6' THEN 'JELAND J6'
+        WHEN 'JELAND J6' THEN 'JELAND J6'
+        WHEN 'MX' THEN 'ESTEO MX'
+        WHEN 'ESTEO MX' THEN 'ESTEO MX'
+        WHEN 'A8' THEN 'TENET A8'
+        WHEN 'TENET A8' THEN 'TENET A8'
+        WHEN 'J7' THEN 'JELAND J7'
+        WHEN 'JELAND J7' THEN 'JELAND J7'
+        WHEN 'J8' THEN 'JELAND J8'
+        WHEN 'JELAND J8' THEN 'JELAND J8'
+        ELSE UPPER(TRIM(MODEL))
+    END
+`;
+
 const minutes = '(HOUR(d.CREATION_TIME) * 60 + MINUTE(d.CREATION_TIME))';
 
 const shiftDay = `
@@ -21628,15 +21649,9 @@ function validGrid(rows, columns) {
         && columns <= 26;
 }
 
-
-// ======================================================
-// GET /api/butterfly-report/data
-// ======================================================
-
 app.get('/api/butterfly-report/data', async (req, res) => {
     const q = req.query;
 
-    // Валидация входящих параметров
     if (
         Object.values(q).some(v => typeof v !== 'string' || v.length > 250) ||
         [q.dateFrom, q.dateTo].some(v => v && !validDate(v)) ||
@@ -21657,10 +21672,9 @@ app.get('/api/butterfly-report/data', async (req, res) => {
     try {
         const { coord } = await getSourceFields();
 
-        // --- 1. СБОР ДЕФЕКТОВ ---
         const where = ['d.PART_NAME IS NOT NULL', "TRIM(d.PART_NAME) <> ''"];
         const params = [];
-        
+
         const addFilter = (sql, val) => {
             if (val) { where.push(sql); params.push(val); }
         };
@@ -21675,25 +21689,23 @@ app.get('/api/butterfly-report/data', async (req, res) => {
         addFilter(`(${shift}) = ?`, q.shift);
 
         const modelSql = `(SELECT IF(MIN(${normalizedWorkOrderModel})=MAX(${normalizedWorkOrderModel}),MAX(${normalizedWorkOrderModel}),NULL) FROM work_order wo WHERE wo.VIN=d.VIN)`;
-        
+
         if (selectedModel) {
             where.push(`${modelSql} = ?`);
             params.push(selectedModel);
         }
 
-        // Убран LIMIT, убраны лишние пробелы в SQL
         const sql = `
-            SELECT d.VIN, d.PART_NAME, d.PROBLEM_TYPE, d.PROBLEM_DESCRIPTION, 
-            d.\`${coord}\` AS PROBLEM_COORDINATE, d.POST_NAME, d.CHECK_POINT, d.CREATION_TIME, 
-            ${modelSql} AS MODEL, ${shift} AS SHIFT 
-            FROM at_qm_defect_info d 
-            WHERE ${where.join(' AND ')} 
+            SELECT d.VIN, d.PART_NAME, d.PROBLEM_TYPE, d.PROBLEM_DESCRIPTION,
+            d.\`${coord}\` AS PROBLEM_COORDINATE, d.POST_NAME, d.CHECK_POINT, d.CREATION_TIME,
+            ${modelSql} AS MODEL, ${shift} AS SHIFT
+            FROM at_qm_defect_info d
+            WHERE ${where.join(' AND ')}
             ORDER BY d.CREATION_TIME DESC
         `.replace(/\s+/g, ' ');
 
         const [rows] = await pool.query(sql, params);
 
-        // --- 2. ПОДСЧЕТ АВТО, ПРОШЕДШИХ CP72 ---
         let carsCount = 0;
         if (q.dateFrom && q.dateTo) {
             const cp72Where = [
@@ -21704,21 +21716,19 @@ app.get('/api/butterfly-report/data', async (req, res) => {
             const cp72Params = [q.dateFrom, q.dateTo];
 
             if (selectedModel) {
-                cp72Where.push("MODEL = ?");
+                cp72Where.push(`(${normalizedTrackingModel}) = ?`);
                 cp72Params.push(selectedModel);
             }
 
             const cp72Sql = `SELECT COUNT(DISTINCT VIN) AS CARS_COUNT FROM at_om_wiptrackinghistory WHERE ${cp72Where.join(' AND ')}`.replace(/\s+/g, ' ');
-            
             const [countRows] = await pool.query(cp72Sql, cp72Params);
             carsCount = countRows[0]?.CARS_COUNT || 0;
         }
 
-        // --- 3. ОТВЕТ ---
-        return res.json({ 
-            rows, 
-            carsCount, 
-            categoryAvailable: false // Категории отключены
+        return res.json({
+            rows,
+            carsCount,
+            categoryAvailable: false
         });
 
     } catch (err) {
@@ -21729,44 +21739,26 @@ app.get('/api/butterfly-report/data', async (req, res) => {
     }
 });
 
-
-// ======================================================
-// GET /api/butterfly-report/config
-// ======================================================
-
 app.get('/api/butterfly-report/config', async (req, res) => {
     const model = req.query.model
         ? normalizeButterflyModel(req.query.model)
         : MODEL;
 
     if (!model || !SUPPORTED_MODELS.includes(model)) {
-        return res.status(400).json({
-            message: 'Неизвестная модель.'
-        });
+        return res.status(400).json({ message: 'Неизвестная модель.' });
     }
 
     try {
         const [rows] = await notesPool.query(
-            `SELECT
-                PART_ID,
-                GRID_ROWS,
-                GRID_COLUMNS
+            `SELECT PART_ID, GRID_ROWS, GRID_COLUMNS
              FROM butterfly_grid_config
              WHERE MODEL = ?`,
             [model]
         );
 
         const configs = {};
-
-        for (const {
-            PART_ID,
-            GRID_ROWS,
-            GRID_COLUMNS
-        } of rows) {
-            if (
-                parts.has(PART_ID)
-                && validGrid(GRID_ROWS, GRID_COLUMNS)
-            ) {
+        for (const { PART_ID, GRID_ROWS, GRID_COLUMNS } of rows) {
+            if (parts.has(PART_ID) && validGrid(GRID_ROWS, GRID_COLUMNS)) {
                 configs[PART_ID] = {
                     rows: GRID_ROWS,
                     columns: GRID_COLUMNS
@@ -21775,44 +21767,20 @@ app.get('/api/butterfly-report/config', async (req, res) => {
         }
 
         return res.json(configs);
-
     } catch (err) {
-        console.error(
-            '[Butterfly] grid read:',
-            err.code || err.message
-        );
-
+        console.error('[Butterfly] grid read:', err.code || err.message);
         return res.status(503).json({
-            message:
-                `Общие настройки сеток модели ${model} недоступны.`
+            message: `Общие настройки сеток модели ${model} недоступны.`
         });
     }
 });
 
-
-// ======================================================
-// PUT /api/butterfly-report/config
-// ======================================================
-
 app.put('/api/butterfly-report/config', async (req, res) => {
-    const {
-        password,
-        partId,
-        rows,
-        columns
-    } = req.body || {};
+    const { password, partId, rows, columns } = req.body || {};
+    const model = normalizeButterflyModel(req.body?.model || MODEL);
 
-    const model = normalizeButterflyModel(
-        req.body?.model || MODEL
-    );
-
-    if (
-        !IMPORT_PASSWORD
-        || password !== IMPORT_PASSWORD
-    ) {
-        return res.status(403).json({
-            message: 'Неверный пароль.'
-        });
+    if (!IMPORT_PASSWORD || password !== IMPORT_PASSWORD) {
+        return res.status(403).json({ message: 'Неверный пароль.' });
     }
 
     if (
@@ -21820,10 +21788,11 @@ app.put('/api/butterfly-report/config', async (req, res) => {
         || !SUPPORTED_MODELS.includes(model)
         || !parts.has(partId)
         || !validGrid(rows, columns)
+        || (partId === 'rear-hatch' && model !== 'JELAND J8')
+        || (partId === 'trunk-lid' && model === 'JELAND J8')
     ) {
         return res.status(400).json({
-            message:
-                'Допустимы 1–26 столбцов и 1–40 строк.'
+            message: 'Допустимы 1–26 столбцов и 1–40 строк.'
         });
     }
 
@@ -21846,21 +21815,11 @@ app.put('/api/butterfly-report/config', async (req, res) => {
             ]
         );
 
-        return res.json({
-            model,
-            rows,
-            columns
-        });
-
+        return res.json({ model, rows, columns });
     } catch (err) {
-        console.error(
-            '[Butterfly] grid save:',
-            err.code || err.message
-        );
-
+        console.error('[Butterfly] grid save:', err.code || err.message);
         return res.status(503).json({
-            message:
-                'Не удалось сохранить сетку в локальной базе MBS.'
+            message: 'Не удалось сохранить сетку в локальной базе MBS.'
         });
     }
 });

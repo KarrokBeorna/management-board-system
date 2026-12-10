@@ -179,10 +179,6 @@ function PartMap({ part, max, selected, choose }) {
   </div></div>;
 }
 
-// ==========================================
-// ДИНАМИКА (3 месяца, 4 недели, 14 дней)
-// ==========================================
-// Цвета: A - оранжевый, B - зеленый, C - светло-зеленый
 const colors = { A: '#F59E0B', B: '#10B981', C: '#6EE7B7' };
 
 function processRowsForTrend(rows) {
@@ -237,7 +233,6 @@ function Trend({ rows }) {
       </div>
     );
 
-    // Подмена нуля на 0.001 для верхнего стека (C), чтобы подпись всегда отрисовывалась
     const displayData = points.map(p => {
       const cVal = Number(p.C) || 0;
       return {
@@ -275,7 +270,6 @@ function Trend({ rows }) {
           </BarChart>
         </ResponsiveContainer>
 
-        {/* Таблица использует оригинальные данные points, без 0.001 */}
         <table className="bf-trend-table">
           <thead>
             <tr>
@@ -309,9 +303,6 @@ function Trend({ rows }) {
   );
 }
 
-// ==========================================
-// ТАБЛИЦА ЗАПИСЕЙ
-// ==========================================
 const rowFields = [['CREATION_TIME', 'Дата и время'], ['VIN', 'VIN'], ['MODEL', 'Модель'], ['PART_NAME', 'Деталь'],
   ['PROBLEM_COORDINATE', 'Зона'], ['PROBLEM_TYPE', 'Тип дефекта'], ['PROBLEM_DESCRIPTION', 'Описание'], ['POST_NAME', 'Пост'], ['SHIFT', 'Смена']];
 
@@ -329,9 +320,6 @@ function Records({ rows, title, reset }) {
   </section>;
 }
 
-// ==========================================
-// ОТЧЕТ
-// ==========================================
 function Report({ model, rows, configs, updateConfig, configWarning, carsCount }) {
   const stats = useMemo(() => summarize(rows, configs, model), [rows, configs, model]);
   const [partId, setPartId] = useState('');
@@ -433,9 +421,6 @@ function Report({ model, rows, configs, updateConfig, configWarning, carsCount }
   </>;
 }
 
-// ==========================================
-// ГЛАВНЫЙ КОМПОНЕНТ
-// ==========================================
 export default function ButterflyReportPage() {
   const [filters, setFilters] = useState(defaults);
   const [applied, setApplied] = useState(filters);
