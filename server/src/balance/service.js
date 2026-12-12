@@ -10,9 +10,14 @@ function validateTemplate(t){
 function change(state,action){
   const {type}=action;
   if(type==='template'){validateTemplate(action.template);state.template=action.template;return;}
-  insist(['create','save'].includes(type),'Неизвестное действие');
+  insist(['create','save','delete'].includes(type),'Неизвестное действие');
   const existing=state.cards.find(c=>c.id===action.id);
   insist(type==='create'||existing,'Карта не найдена');
+  if(type==='delete'){
+    insist(action.confirmation===existing.station,'Введите номер рабочего места для подтверждения');
+    state.cards.splice(state.cards.indexOf(existing),1);
+    return;
+  }
   const c=type==='create'?{id:randomUUID(),generated:true,station:String(action.station||'').trim(),model:action.model,enabled:true,author:'',date:'',takt:state.template.takt,rows:[]}: {...existing,...Object.fromEntries(['model','enabled','author','date','rows','takt'].map(k=>[k,action.card[k]]))};
   insist(c.station.length>0&&c.station.length<=80&&(models.includes(c.model)||(type==='save'&&c.model==='')),'Проверьте рабочее место и модель');
   c.configured=true;

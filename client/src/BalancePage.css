@@ -17,3 +17,16 @@
 .bal details{margin:14px 0;color:#25536a}.bal summary{cursor:pointer}.bal section li{margin:10px 0}
 .bal-scale{display:inline-block}.bal-plot svg{max-width:none}.bal-plot table td{overflow:hidden;padding-inline:0}.bal-fit .bal-data{overflow-x:auto}.bal-sheet{border:1px solid #8799a6;background:white;padding:0 0 12px}.bal .bal-sheet>h2{text-align:center;text-transform:uppercase;background:#e6edf2;border-bottom:1px solid #8799a6;margin:0;padding:12px}.bal-meta{display:flex;align-items:center;flex-wrap:wrap;border-bottom:1px solid #aebcc6;padding:5px 10px}.bal-meta input{max-width:145px}.bal-sheet .bal-scroll{margin:0 0 8px;border-radius:0}.bal-sheet table{width:100%}.bal-sheet td{padding:1px 3px}.bal-sheet td input,.bal-sheet td select{border:0;border-radius:0;margin:0}.bal-sheet .bal-op-start td{border-top:2px solid #8a9ba8}.bal-sheet>button,.bal-sheet .bal-results{margin-left:10px}.bal-sheet .bal-results dl{display:block;max-width:575px;margin-right:10px}.bal-sheet .bal-results dl div{display:flex;justify-content:space-between;align-items:center;padding:4px 12px;border:1px solid #bcc8d0;border-radius:0;border-left:5px solid #899ba6}.bal-sheet .bal-results dd{font-size:15px;margin:0}.bal-sheet .bal-results dl div:last-child{background:#e2ebef;font-weight:bold}
 .bal-sheet .bal-scroll th,.bal-sheet .bal-scroll td{border-color:#909090}.bal-sheet .bal-scroll th{background:white;color:#212121}.bal-sheet .bal-scroll .bal-reserve{background:#d9d9d9;width:5%;min-width:32px}.bal-sheet .bal-scroll td input[aria-label^="Замер"]{width:100%;min-width:42px;background:white;text-align:right}.bal-sheet .bal-scroll td input[aria-label="Элемент операции"]{width:100%;min-width:120px;background:white}.bal-sheet .bal-scroll td select{width:100%;min-width:150px}.bal-sheet .bal-scroll td{border-bottom-style:dotted}.bal-sheet .bal-scroll td[rowspan]{vertical-align:middle;border-bottom-style:solid}.bal-sheet .bal-scroll tr.bal-op-start td{border-top:1.5px solid #444}.bal-sheet>h2{background:white!important}
+
+body:has(.bal){background:#f6f8fa}
+.bal{margin:0 auto;width:100%;min-height:100vh;min-height:100dvh}
+.bal .bal-template{max-width:780px}
+.bal .bal-template h2{margin-top:0}
+.bal-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.bal .bal-template label{margin:0}
+.bal .bal-template input[type=number],.bal .bal-template textarea{display:block;width:100%;margin-top:6px}
+.bal .bal-template fieldset{margin:18px 0;padding:12px;display:flex;flex-wrap:wrap;gap:14px}
+.bal .bal-template>label{display:block}
+.bal .bal-template textarea{resize:vertical;font:inherit}
+.bal .bal-template>button{margin-top:12px;background:#15556a;color:white}
+.bal .bal-delete{color:#903331}
