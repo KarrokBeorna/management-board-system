@@ -4,7 +4,7 @@
 const http = require('http');
 const { WebSocketServer } = require('ws');
 const { app } = require('./app');
-const ncodeBridge = require('./services/ncode-bridge');
+const { handleKanbanWebSocket } = require('./services/kanban/kanban-node-ws.cts');
 const { checkHunterwaDatabaseConnection, checkBmsDatabaseConnection, checkDatabaseConnection, checkLesDatabaseConnection, checkNotesDatabaseConnection } = require('./db');
 
 const PORT = 40000;
@@ -36,15 +36,6 @@ async function startServer() {
     console.log('    Snapshot DRR, метки/фото смен и справочники включатся автоматически при восстановлении связи.');
   }
 
-  // Python Ncode запускается как дочерний процесс через stdin/stdout IPC, без TCP-порта.
-  let stopping = false;
-  async function watchNcode() {
-    try { await ncodeBridge.start(); }
-    catch (error) { console.error('[MBS Ncode]', error.message); }
-    if (!stopping) setTimeout(watchNcode, 30000).unref();
-  }
-  if (process.env.MBS_NCODE_AUTOSTART !== '0') watchNcode();
-
   const server = http.createServer(app);
   const ncodeSockets = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024, perMessageDeflate: false });
   server.on('upgrade', (req, socket, head) => {
@@ -55,18 +46,14 @@ async function startServer() {
       return;
     }
     ncodeSockets.handleUpgrade(req, socket, head, (ws) => {
-      ncodeBridge.handleWebSocket(req, ws);
+      if (/^\/ncode-api\/ws\/kanban\/\d+$/.test(pathname)) handleKanbanWebSocket(req, ws);
+      else if (/^\/ncode-api\/ws\/[^/]+$/.test(pathname)) require('./routes/workspace-search.cts').searchSocket(pathname.split('/').pop(), ws);
+      else ws.close(1008, 'Unknown endpoint');
     });
-  });
-  process.once('exit', ncodeBridge.stop);
-  for (const signal of ['SIGINT','SIGTERM']) process.once(signal, () => {
-    stopping = true;
-    ncodeBridge.stop();
-    process.exit(0);
   });
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://0.0.0.0:${PORT}`);
-    console.log('Ncode API and WebSocket are attached to this server through IPC (no extra TCP ports).');
+    console.log('MBS Kanban and word search are ready on the main listener.');
   });
 }
 

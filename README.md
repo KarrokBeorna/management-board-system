@@ -22,10 +22,8 @@ server/
   src/app.js       Express app and middleware
   src/db.js        database pools and connection checks
   src/config/      page passwords
-  src/services/    OPC UA polling and the internal Ncode IPC runtime
+  src/services/    OPC UA polling, Kanban and search services
   src/routes/      API routes by page/topic (DRR checkpoints under routes/drr/)
-  workspace_app.py embedded Ncode ASGI app, using NOTES for Kanban and app data
-  ncode_bridge.py  internal stdin/stdout adapter; no separate HTTP listener
   src/lib/         helpers shared by several modules
   uploads/         stored photos (created at start)
 ```
@@ -56,19 +54,12 @@ npm run dev
 ```
 
 Используются только порты **30000** (клиент) и **40000** (API).
-Ncode запускается внутри процесса MBS как дочерний Python-процесс через
-stdin/stdout IPC; отдельного HTTP-сервера и дополнительных портов нет.
-Для Kanban нужен Python **3.11+** в PATH и заполненные параметры `NOTES_HOST`,
-`NOTES_NAME`, `NOTES_USER`, `NOTES_PASSWORD` в `server/.env`.
+Kanban (`/kanban`) и поиск по слову (`/search`, вход через `/search-engine`) работают в основном процессе Node.js. Для них достаточно установить зависимости в `server` и `client` и запустить MBS прежними командами. Пароль сервисов задаётся через `MBS_WORKSPACE_PASSWORD` или `IMPORT_PASSWORD`.
 
-Открывайте Kanban по `/kanban`, поиск — по `/search-engine`.
-Обе страницы используют общий пароль MBS (`MBS_WORKSPACE_PASSWORD` или
-существующий `IMPORT_PASSWORD`) и единую техническую запись `MBS`;
-отдельных аккаунтов Ncode нет.
+Kanban хранит общие доски и карточки в таблицах `mbs_kanban_*` базы `NOTES`. Для новой установки структура рабочих сервисов находится в `server/sql/notes-workspaces.sql`. Поиск читает источники MySQL, настроенные в `server/.env`, и записывает историю в `NOTES.mbs_audit_log`.
 
-В базе `NOTES` должны существовать 13 таблиц `mbs_kanban_*`, включая
-`mbs_kanban_cards.repeat_rule`. При старте MBS проверяет их наличие и структуру;
-остальные служебные таблицы Ncode создаются автоматически.
+Через TypeScript также работают чтение сохранённых вопросов и макетов дашбордов, избранное, загрузка CSV, Excel и Parquet. Загрузка использует пакет `@duckdb/node-api` в отдельном рабочем потоке Node.js. Доступность импорта зависит от нативного модуля DuckDB для платформы сервера.
+
 
 ## Monitoring and backup
 
@@ -121,3 +112,20 @@ in `server/` before a change and `npm run harness:verify` after it. See
 Для автоматического сбора задайте `IDMS_ENABLED=1` и перезапустите сервер MBS. По умолчанию сбор идёт ежедневно в 02:00 по времени сервера. До сохранения интервала через страницу действует `IDMS_CRON`. После сохранения интервала расписание берётся из таблицы `settings`. Для первого сбора сразу после установки используйте ручную команду из шага 3. Она работает самостоятельно и требует доступа только к IDMS и MySQL с базой `mbs`.
 
 Полная выгрузка записывается одной транзакцией. Повторный запуск обновляет строки по `claims.claim_id`, сохраняя `first_seen`. Счётчик `updated_claims` показывает, сколько заявок уже было в базе. При неполном ответе IDMS или ошибке записи предыдущие данные сохраняются. Результат и время каждого запуска находятся в `collect_runs` (UTC).
+
+## Где искать код
+
+| Каталог | Содержимое |
+| --- | --- |
+| `client/src/App.jsx` | Маршруты основного клиента |
+| `client/src/features/navigation/` | Главная страница, каталог карточек, хаб сервисов и общий макет |
+| `client/src/features/quality/` | Отчёты качества. Отчёты DRR находятся в `drr/`, Butterfly — в `butterfly/` |
+| `client/src/features/access/`, `admin/`, `balance/`, `idms/` | Доступ к сервисам и страницы соответствующих разделов в `client/src/features/` |
+| `client/src/components/`, `client/src/assets/` | Общие компоненты и изображения |
+| `services/ncode/frontend/src/` | Интерфейс Kanban и поиска, который собирает клиент MBS |
+| `server/src/routes/` | HTTP-маршруты, подключаемые основным сервером |
+| `server/src/services/kanban/`, `server/src/services/search/`, `server/src/services/idms/` | Серверная логика сервисов |
+| `server/src/balance/`, `server/sql/` | Модуль балансировки с его схемой и SQL-скрипты других сервисов |
+| `server/test/` | Серверные проверки, включая проверку экспорта балансировки и сравнение поведения API |
+
+Тесты Butterfly находятся в `client/src/features/quality/butterfly/__tests__/`. Тесты встроенного клиента находятся рядом с ним в `services/ncode/frontend/tests/` и `e2e/`. Данные установки и вложения продолжают храниться в каталогах, описанных в [инструкции по запуску](docs/DEPLOY.md).
