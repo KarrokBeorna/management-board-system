@@ -1,22 +1,83 @@
-.bal{margin:18px auto;padding:20px;max-width:1600px;font:14px Arial,sans-serif;background:#fff;color:#20303d}.bal header,.bal-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.bal h1{font-size:26px;margin:6px 0}.bal header p{margin:4px 0 0;color:#5a707e;font-size:13.5px}.bal h2{font-size:19px}.bal small{color:#566a79}.bal nav{display:flex;gap:6px;border-bottom:1px solid #cbd6df;margin:16px 0}.bal nav [aria-pressed=true],.bal header a{background:#23435b;color:white}.bal button,.bal a,.bal select,.bal input{font:inherit;padding:5px 8px;border:1px solid #bdcbd5;border-radius:4px}.bal button{cursor:pointer}.bal label{display:inline-block;margin:5px}.bal fieldset{border:0;padding:0;min-width:0}.bal-scroll{overflow:auto;max-height:72vh;margin:12px 0}.bal svg{display:block;font:12px Arial}.bal table{border-collapse:collapse;font-variant-numeric:tabular-nums}.bal th,.bal td{border:1px solid #d5dee4;padding:4px 6px;text-align:center}.bal th{background:#eef3f6}.bal td input{width:62px;background:#fffae7}.bal td:nth-child(2) input{width:220px}.bal [role=alert]{color:#a11616}.bal button:disabled{opacity:.55}
+.bal{margin:18px auto;padding:20px;max-width:1600px;font:14px Arial,sans-serif;background:#fff;color:#20303d}
+.bal header,.bal-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.bal h1{font-size:26px;margin:6px 0}
+.bal header p{margin:4px 0 0;color:#5a707e;font-size:13.5px}
+.bal h2{font-size:19px}
+.bal small{color:#566a79}
+.bal nav{display:flex;gap:6px;border-bottom:1px solid #cbd6df;margin:16px 0}
+.bal nav [aria-pressed=true],.bal header a{background:#23435b;color:white}
+.bal button,.bal a,.bal select,.bal input{font:inherit;padding:5px 8px;border:1px solid #bdcbd5;border-radius:4px}
+.bal button{cursor:pointer}
+.bal label{display:inline-block;margin:5px}
+.bal fieldset{border:0;padding:0;min-width:0}
+.bal-scroll{overflow:auto;max-height:72vh;margin:12px 0}
+.bal svg{display:block;font:12px Arial}
+.bal table{border-collapse:collapse;font-variant-numeric:tabular-nums}
+.bal th,.bal td{border:1px solid #d5dee4;padding:4px 6px;text-align:center}
+.bal th{background:#eef3f6}
+.bal td input{width:62px;background:#fffae7}
+.bal td:nth-child(2) input{width:220px}
+.bal [role=alert]{color:#a11616}
+.bal button:disabled{opacity:.55}
 
 .bal {box-sizing:border-box;padding:24px clamp(14px,3vw,44px);color:#182e40;background:#f6f8fa;border-radius:14px;line-height:1.45}
-.bal header {padding:8px 0 16px}.bal h1{letter-spacing:-.7px;font-size:clamp(23px,3vw,34px)}
+.bal header {padding:8px 0 16px}
+.bal h1{letter-spacing:-.7px;font-size:clamp(23px,3vw,34px)}
 .bal fieldset{margin:0;background:white;padding:clamp(12px,2vw,24px);border:1px solid #dbe3e9;border-radius:12px}
-.bal nav{margin:0 0 18px;gap:4px;flex-wrap:wrap;padding-bottom:12px}.bal nav button{border:0;background:transparent;color:#365060}
+.bal nav{margin:0 0 18px;gap:4px;flex-wrap:wrap;padding-bottom:12px}
+.bal nav button{border:0;background:transparent;color:#365060}
 .bal button,.bal header a{padding:8px 14px;border-radius:7px;font-weight:600;text-decoration:none}
-.bal button{background:#edf4f7;color:#204457}.bal nav [aria-pressed=true],.bal header a{background:#15556a;color:#fff}
-.bal button:hover,.bal a:hover{filter:brightness(.93)}.bal :focus-visible{outline:2px solid #127689;outline-offset:2px}
+.bal button{background:#edf4f7;color:#204457}
+.bal nav [aria-pressed=true],.bal header a{background:#15556a;color:#fff}
+.bal button:hover,.bal a:hover{filter:brightness(.93)}
+.bal :focus-visible{outline:2px solid #127689;outline-offset:2px}
 .bal select,.bal input,.bal textarea{box-sizing:border-box;background:white;border:1px solid #b5c5ce;border-radius:6px;color:#172f42;padding:6px 9px}
-.bal label{color:#405766}.bal label textarea{display:block;width:100%;margin-top:5px}
-.bal-scroll{border:1px solid #dbe3e9;border-radius:8px}.bal th{background:#edf3f6}.bal td,.bal th{border-color:#dde5ea}
-.bal .bal-scroll thead{position:sticky;top:0;z-index:1;background:#edf3f6}.bal td input{background:#fffaf0}
-.bal-key,.bal-results dl{display:flex;flex-wrap:wrap;gap:10px 18px}.bal-key{font-size:13px;margin:9px 5px;color:#485d68}
-.bal-key i{display:inline-block;width:10px;height:10px;border:1px solid #0002;border-radius:2px;margin-right:5px}.bal-key b{color:#a00000}
-.bal-results dl{gap:8px}.bal-results dl div{flex:1;min-width:135px;padding:12px;background:#f3f6f8;border-top:3px solid #204557;border-radius:4px}.bal-results dd{margin:4px 0 0;font-size:23px;font-weight:700}
-.bal details{margin:14px 0;color:#25536a}.bal summary{cursor:pointer}.bal section li{margin:10px 0}
-.bal-scale{display:inline-block}.bal-plot svg{max-width:none}.bal-plot table td{overflow:hidden;padding-inline:0}.bal-fit .bal-data{overflow-x:auto}.bal-sheet{border:1px solid #8799a6;background:white;padding:0 0 12px}.bal .bal-sheet>h2{text-align:center;text-transform:uppercase;background:#e6edf2;border-bottom:1px solid #8799a6;margin:0;padding:12px}.bal-meta{display:flex;align-items:center;flex-wrap:wrap;border-bottom:1px solid #aebcc6;padding:5px 10px}.bal-meta input{max-width:145px}.bal-sheet .bal-scroll{margin:0 0 8px;border-radius:0}.bal-sheet table{width:100%}.bal-sheet td{padding:1px 3px}.bal-sheet td input,.bal-sheet td select{border:0;border-radius:0;margin:0}.bal-sheet .bal-op-start td{border-top:2px solid #8a9ba8}.bal-sheet>button,.bal-sheet .bal-results{margin-left:10px}.bal-sheet .bal-results dl{display:block;max-width:575px;margin-right:10px}.bal-sheet .bal-results dl div{display:flex;justify-content:space-between;align-items:center;padding:4px 12px;border:1px solid #bcc8d0;border-radius:0;border-left:5px solid #899ba6}.bal-sheet .bal-results dd{font-size:15px;margin:0}.bal-sheet .bal-results dl div:last-child{background:#e2ebef;font-weight:bold}
-.bal-sheet .bal-scroll th,.bal-sheet .bal-scroll td{border-color:#909090}.bal-sheet .bal-scroll th{background:white;color:#212121}.bal-sheet .bal-scroll .bal-reserve{background:#d9d9d9;width:5%;min-width:32px}.bal-sheet .bal-scroll td input[aria-label^="Замер"]{width:100%;min-width:42px;background:white;text-align:right}.bal-sheet .bal-scroll td.bal-el{min-width:230px}.bal-sheet .bal-scroll textarea[aria-label="Элемент операции"]{display:block;width:100%;min-width:220px;box-sizing:border-box;resize:vertical;font:inherit;line-height:1.35;white-space:normal;overflow-wrap:anywhere;background:white}.bal-sheet .bal-scroll td select{width:100%;min-width:150px}.bal-sheet .bal-scroll td{border-bottom-style:dotted}.bal-sheet .bal-scroll td[rowspan]{vertical-align:middle;border-bottom-style:solid}.bal-sheet .bal-scroll tr.bal-op-start td{border-top:1.5px solid #444}.bal-sheet>h2{background:white!important}
+.bal label{color:#405766}
+.bal label textarea{display:block;width:100%;margin-top:5px}
+.bal-scroll{border:1px solid #dbe3e9;border-radius:8px}
+.bal th{background:#edf3f6}
+.bal td,.bal th{border-color:#dde5ea}
+.bal .bal-scroll thead{position:sticky;top:0;z-index:1;background:#edf3f6}
+.bal td input{background:#fffaf0}
+.bal-key,.bal-results dl{display:flex;flex-wrap:wrap;gap:10px 18px}
+.bal-key{font-size:13px;margin:9px 5px;color:#485d68}
+.bal-key i{display:inline-block;width:10px;height:10px;border:1px solid #0002;border-radius:2px;margin-right:5px}
+.bal-key b{color:#a00000}
+.bal-results dl{gap:8px}
+.bal-results dl div{flex:1;min-width:135px;padding:12px;background:#f3f6f8;border-top:3px solid #204557;border-radius:4px}
+.bal-results dd{margin:4px 0 0;font-size:23px;font-weight:700}
+.bal details{margin:14px 0;color:#25536a}
+.bal summary{cursor:pointer}
+.bal section li{margin:10px 0}
+.bal-scale{display:inline-block}
+.bal-plot svg{max-width:none}
+.bal-plot table td{overflow:hidden;padding-inline:0}
+.bal-fit .bal-data{overflow-x:auto}
+.bal-sheet{border:1px solid #8799a6;background:white;padding:0 0 12px}
+.bal .bal-sheet>h2{text-align:center;text-transform:uppercase;background:#e6edf2;border-bottom:1px solid #8799a6;margin:0;padding:12px}
+.bal-meta{display:flex;align-items:center;flex-wrap:wrap;border-bottom:1px solid #aebcc6;padding:5px 10px}
+.bal-meta input{max-width:145px}
+.bal-sheet .bal-scroll{margin:0 0 8px;border-radius:0}
+.bal-sheet table{width:100%}
+.bal-sheet td{padding:1px 3px}
+.bal-sheet td input,.bal-sheet td select{border:0;border-radius:0;margin:0}
+.bal-sheet .bal-op-start td{border-top:2px solid #8a9ba8}
+.bal-sheet>button,.bal-sheet .bal-results{margin-left:10px}
+.bal-sheet .bal-results dl{display:block;max-width:575px;margin-right:10px}
+.bal-sheet .bal-results dl div{display:flex;justify-content:space-between;align-items:center;padding:4px 12px;border:1px solid #bcc8d0;border-radius:0;border-left:5px solid #899ba6}
+.bal-sheet .bal-results dd{font-size:15px;margin:0}
+.bal-sheet .bal-results dl div:last-child{background:#e2ebef;font-weight:bold}
+.bal-sheet .bal-scroll th,.bal-sheet .bal-scroll td{border-color:#909090}
+.bal-sheet .bal-scroll th{background:white;color:#212121}
+.bal-sheet .bal-scroll .bal-reserve{background:#d9d9d9;width:5%;min-width:32px}
+.bal-sheet .bal-scroll td input[aria-label^="Замер"]{width:100%;min-width:42px;background:white;text-align:right}
+.bal-sheet .bal-scroll td.bal-el{min-width:230px}
+.bal-sheet .bal-scroll textarea[aria-label="Элемент операции"]{display:block;width:100%;min-width:220px;box-sizing:border-box;resize:vertical;font:inherit;line-height:1.35;white-space:normal;overflow-wrap:anywhere;background:white}
+.bal-sheet .bal-scroll td select{width:100%;min-width:150px}
+.bal-sheet .bal-scroll td{border-bottom-style:dotted}
+.bal-sheet .bal-scroll td[rowspan]{vertical-align:middle;border-bottom-style:solid}
+.bal-sheet .bal-scroll tr.bal-op-start td{border-top:1.5px solid #444}
+.bal-sheet>h2{background:white!important}
 
 body:has(.bal){background:#f6f8fa}
 .bal{margin:0 auto;width:100%;min-height:100vh;min-height:100dvh}
@@ -71,8 +132,8 @@ body:has(.bal){background:#f6f8fa}
 .bal-report{background:white;border:1px solid #dbe3e9;border-radius:12px;padding:clamp(12px,2vw,22px);box-shadow:0 1px 3px #2045570f}
 .bal-report>.bal-filters{margin-top:0}
 .bal-report h3{margin:22px 0 8px;font-size:16.5px;color:#204457}
-.bal-table-wrap{overflow-x:auto}
-.bal-table-wrap table{min-width:520px}
+.bal-table-wrap{overflow-x:auto;background:#fff;border:1px solid #dbe3e9;border-radius:10px}
+.bal-table-wrap table{min-width:520px;width:100%;background:#fff}
 .bal details.bal-top{margin:18px 0 4px;padding:10px 14px;background:#f2f7fa;border:1px solid #dbe4ea;border-left:4px solid #15556a;border-radius:8px}
 .bal details.bal-top summary{font-weight:600;color:#15556a}
 .bal section>h2{margin-top:2px}
@@ -93,3 +154,276 @@ body:has(.bal){background:#f6f8fa}
 .bal .bal-clear{padding:2px 8px;border-radius:50%;background:#e6eef3;color:#48606f;font-size:15px;line-height:1.2;font-weight:700}
 .bal .bal-clear:hover{background:#d5e2ea;color:#204457}
 @media (max-width:720px){.bal-filters .bal-key{margin-left:0;width:100%}.bal-actions{margin-left:0;width:100%;justify-content:space-between}}
+
+/* ===== FIX 1: workshop switcher (Окраска / Сборка / Сварка P100 P30) ===== */
+.bal .bal-shops {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 16px;
+  padding: 10px 14px;
+  background: #f4f8fb;
+  border: 1px solid #d9e3ea;
+  border-radius: 12px;
+  border-bottom: 1px solid #d9e3ea;
+}
+.bal .bal-shops button {
+  margin: 0;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: #eaf1f6;
+  color: #204457;
+  font-weight: 600;
+  border: 1px solid #d5e1e9;
+  line-height: 1.2;
+}
+.bal .bal-shops button:hover {
+  background: #dde9f0;
+  filter: none;
+}
+.bal .bal-shops button[aria-pressed=true] {
+  background: #234f85;
+  color: #fff;
+  border-color: #234f85;
+  box-shadow: 0 2px 6px #234f8540;
+}
+.bal-weld {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 4px;
+  padding-left: 12px;
+  border-left: 1px solid #cfdbe4;
+  text-align: left;
+}
+.bal-weld strong {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .4px;
+  color: #5f7787;
+  white-space: nowrap;
+}
+.bal-weld > div {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ===== FIX 2: "Список карт" table (opaque + sticky header + neat actions) ===== */
+.bal .bal-list-scroll {
+  max-height: 68vh;
+  background: #fff;
+  border: 1px solid #d5dee4;
+  border-radius: 10px;
+}
+.bal .bal-list-scroll table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: #fff;
+}
+.bal .bal-list-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #e8f0f5;
+  color: #182e40;
+  font-weight: 700;
+  text-align: left;
+  box-shadow: inset 0 -1px 0 #c5d3dc;
+}
+.bal .bal-list-scroll tbody tr {
+  background: #fff;
+}
+.bal .bal-list-scroll tbody tr:nth-child(even) {
+  background: #fafcfd;
+}
+.bal .bal-list-scroll tbody tr:hover {
+  background: #f0f7fa;
+}
+.bal .bal-list-scroll th,
+.bal .bal-list-scroll td {
+  border: 0;
+  border-bottom: 1px solid #e1e8ee;
+  border-right: 1px solid #edf2f6;
+  padding: 8px 10px;
+  vertical-align: middle;
+  text-align: left;
+}
+.bal .bal-list-scroll th:last-child,
+.bal .bal-list-scroll td:last-child {
+  border-right: 0;
+}
+.bal .bal-list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.bal .bal-list-actions button {
+  margin: 0;
+  padding: 5px 10px;
+  font-size: 12.5px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+/* ===== FIX 3: copy form panel & search bar ===== */
+.bal-copy-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  margin: 12px 0 16px;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, #f4f8fb, #edf3f7);
+  border: 1px solid #d2dfe8;
+  border-left: 4px solid #234f85;
+  border-radius: 12px;
+}
+.bal-copy-panel .bal-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  flex: 1 1 420px;
+}
+.bal-copy-panel .bal-field {
+  flex: 1 1 180px;
+  max-width: 280px;
+}
+.bal-copy-panel .bal-field select,
+.bal-copy-panel .bal-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+}
+.bal-copy-panel .bal-actions {
+  margin-left: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.bal-copy-panel .bal-actions button {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.bal-filters.bal-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  margin: 12px 0;
+  background: #f4f8fb;
+  border: 1px solid #d9e3ea;
+  border-radius: 10px;
+}
+.bal-filters.bal-search .bal-filters-icon {
+  font-size: 15px;
+  line-height: 1;
+  align-self: center;
+}
+.bal-search .bal-field {
+  flex: 1 1 240px;
+  max-width: 460px;
+}
+.bal-search .bal-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+}
+
+/* ===== FIX 4: in-app modal dialog instead of window.prompt ===== */
+.bal-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 35, 48, .45);
+  backdrop-filter: blur(2px);
+}
+.bal-modal {
+  width: min(440px, 100%);
+  background: #fff;
+  color: #182e40;
+  border-radius: 14px;
+  box-shadow: 0 18px 50px rgba(10, 30, 45, .28);
+  border: 1px solid #d5e1ea;
+  overflow: hidden;
+  animation: balModalIn .15s ease-out;
+}
+@keyframes balModalIn {
+  from { opacity: 0; transform: translateY(8px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.bal-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: #f3f8fb;
+  border-bottom: 1px solid #dde7ee;
+}
+.bal-modal-head h3 {
+  margin: 0;
+  font-size: 16.5px;
+  color: #153a50;
+}
+.bal .bal-modal-close {
+  background: transparent;
+  border: 0;
+  color: #5c7484;
+  font-size: 20px;
+  line-height: 1;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+.bal .bal-modal-close:hover {
+  background: #e3edf4;
+  color: #182e40;
+  filter: none;
+}
+.bal-modal form {
+  padding: 18px;
+}
+.bal-modal-desc {
+  margin: 0 0 14px;
+  color: #48606f;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.bal-modal-field {
+  margin: 0 0 14px;
+}
+.bal-modal-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+}
+.bal-modal-error {
+  margin: -4px 0 12px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: #fdf0ef;
+  border: 1px solid #f0c2be;
+  color: #9b221e;
+  font-size: 13px;
+}
+.bal-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.bal .bal-danger-btn {
+  background: #b42318;
+  color: #fff;
+}
+.bal .bal-danger-btn:hover {
+  background: #991b12;
+}

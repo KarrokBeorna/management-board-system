@@ -20,7 +20,7 @@ function sheet(rows,widths,merges=[],chart=false){return doc+'<worksheet xmlns="
 function makeCard(c){
   const n=Math.max(...c.rows.map(r=>r.v.length)),sumCol=Math.max(13,n+5),S=col(sumCol),A=col(sumCol+1);
   const reserve=k=>Array.from({length:Math.max(0,8-n)},(_,i)=>cell(col(n+5+i)+k,"",3));
-  const rows=[row(1,[cell('A1','Карта анализа элементов рабочей операции',1)]),row(3,values(3,['Рабочее место',null,c.station,null,'Дата',c.date,null,'Модель',c.model,null,'Заполнил',null,c.author])),row(5,[...values(5,['№','Элемент операции','Разбивка, с',null,...Array.from({length:n},(_,i)=>i+1)],1),...reserve(5),cell(S+5,'Сумма',1),cell(A+5,'Среднее',1)])];
+  const rows=[row(1,[cell('A1',c.title||'Карта анализа элементов рабочей операции',1)]),row(3,values(3,['Рабочее место',null,c.station,null,'Дата',c.date,null,'Модель',c.model,null,'Заполнил',null,c.author])),row(5,[...values(5,['№','Элемент операции','Разбивка, с',null,...Array.from({length:n},(_,i)=>i+1)],1),...reserve(5),cell(S+5,'Сумма',1),cell(A+5,'Среднее',1)])];
   let count=0;const totals=[0,0,0,0],refs=[];
   c.rows.forEach((r,i)=>{const k=i+6,nums=r.v.filter(Number.isFinite),sum=nums.reduce((a,b)=>a+b,0),avg=sum/(r.div||nums.length||1);
     totals[r.cat]+=avg;count+=nums.length;const range='E'+k+':'+col(n+4)+k;
