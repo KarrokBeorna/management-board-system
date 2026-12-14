@@ -9,27 +9,52 @@ const SITE = 'https://idms.global-dft.com';
 const CLAIMS = '/sales/api/v1/kdClaims/forCurrentUser';
 const PAGE_SIZE = 500;
 const ACCOUNT_FILES = ['business number.txt', 'user name.txt', 'password.txt'];
+const ENCRYPTED_ACCOUNT = path.join(__dirname, '../../../config/idms/account.enc');
+
+async function readEncryptedAccount() {
+  let data;
+  try {
+    data = await fs.readFile(ENCRYPTED_ACCOUNT);
+  } catch {
+    throw new Error(`Не найден файл IDMS «${ENCRYPTED_ACCOUNT}». Задайте IDMS_ACCOUNT_KEY или используйте IDMS_ACCOUNT_DIR.`);
+  }
+  try {
+    const decipher = createDecipheriv('aes-256-gcm', Buffer.from(process.env.IDMS_ACCOUNT_KEY, 'base64'), data.subarray(0, 12));
+    decipher.setAuthTag(data.subarray(-16));
+    const account = JSON.parse(Buffer.concat([decipher.update(data.subarray(12, -16)), decipher.final()]).toString('utf8'));
+    if (!Array.isArray(account) || account.length !== ACCOUNT_FILES.length ||
+        !account.every(value => typeof value === 'string' && value.trim())) throw new Error();
+    return account;
+  } catch {
+    throw new Error('Не удалось расшифровать IDMS account.enc. Проверьте IDMS_ACCOUNT_KEY в server/.env');
+  }
+}
+
+async function readPlainAccount(dir) {
+  const values = await Promise.all(ACCOUNT_FILES.map(async file => {
+    const value = await fs.readFile(path.join(dir, file), 'utf8').catch(() => '');
+    return { file, value };
+  }));
+  const missing = values.filter(item => !item.value.trim());
+  const encryptedExists = await fs.access(ENCRYPTED_ACCOUNT).then(() => true, () => false);
+  if (missing.length) {
+    const hint = encryptedExists
+      ? ` Найден зашифрованный ${ENCRYPTED_ACCOUNT}; задайте IDMS_ACCOUNT_KEY в server/.env, чтобы использовать его.`
+      : '';
+    throw new Error(`Заполните файл IDMS «${missing[0].file}» в ${dir}.${hint}`);
+  }
+  return values.map(item => item.value.trim());
+}
 
 async function readAccount() {
-  if (process.env.IDMS_ACCOUNT_KEY && !process.env.IDMS_ACCOUNT_DIR) {
-    const data = await fs.readFile(path.join(__dirname, '../../../config/idms/account.enc'));
-    try {
-      const decipher = createDecipheriv('aes-256-gcm', Buffer.from(process.env.IDMS_ACCOUNT_KEY, 'base64'), data.subarray(0, 12));
-      decipher.setAuthTag(data.subarray(-16));
-      const account = JSON.parse(Buffer.concat([decipher.update(data.subarray(12, -16)), decipher.final()]).toString('utf8'));
-      if (!Array.isArray(account) || account.length !== ACCOUNT_FILES.length ||
-          !account.every(value => typeof value === 'string' && value.trim())) throw new Error();
-      return account;
-    } catch {
-      throw new Error('Проверьте ключ IDMS_ACCOUNT_KEY в server/.env');
+  if (process.env.IDMS_ACCOUNT_KEY) {
+    if (process.env.IDMS_ACCOUNT_DIR) {
+      console.warn('[IDMS] IDMS_ACCOUNT_KEY задан: используется account.enc, IDMS_ACCOUNT_DIR игнорируется');
     }
+    return readEncryptedAccount();
   }
   const dir = path.resolve(__dirname, '../../..', process.env.IDMS_ACCOUNT_DIR || 'data/idms/account');
-  return Promise.all(ACCOUNT_FILES.map(async file => {
-    const value = await fs.readFile(path.join(dir, file), 'utf8').catch(() => '');
-    if (!value.trim()) throw new Error(`Заполните файл IDMS «${file}» в ${dir}`);
-    return value.trim();
-  }));
+  return readPlainAccount(dir);
 }
 
 async function signIn(page, account) {
@@ -163,4 +188,4 @@ async function fetchClaims() {
   });
 }
 
-module.exports = { fetchClaims, readAllPages, mapLimit, withSession, SITE };
+module.exports = { fetchClaims, readAllPages, mapLimit, withSession, readAccount, SITE };
