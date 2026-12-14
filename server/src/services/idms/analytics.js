@@ -167,8 +167,16 @@ const sortKeys = new Set([
   'claim_date','application_no','applicant','model_code','part_no','quantity',
   'process_result','status','claim_status','approved','create_time','labor_hour_price',
 ]);
-async function claims(q = {}) {
+async function claimFilter(q = {}) {
   const { where, params } = period(q);
+  if (q.employee === 'TRACKED') {
+    const trackedNames = (await people()).filter(p => p.enabled).map(p => p.idmsName);
+    if (trackedNames.length) { where.push('c.applicant IN (?)'); params.push(trackedNames); }
+    else where.push('1=0');
+  } else if (q.employee && q.employee !== 'ALL') {
+    where.push('c.applicant = ?');
+    params.push(q.employee);
+  }
   for (const [key, col] of Object.entries({
     applicant: 'applicant', workflowStatus: 'status',
     claimStatus: 'claim_status', processResult: 'process_result',
@@ -182,9 +190,16 @@ async function claims(q = {}) {
     where.push('(c.application_no LIKE ? OR c.part_no LIKE ? OR c.part_name LIKE ? OR c.description LIKE ? OR c.applicant LIKE ? OR c.model_code LIKE ?)');
     params.push(...Array(6).fill('%' + q.q + '%'));
   }
-  const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
+  return { where, params };
+}
+function claimOrder(q = {}) {
   const sort = sortKeys.has(q.sort) ? q.sort : 'claim_date';
   const dir = q.dir === 'asc' ? 'ASC' : 'DESC';
+  return ' ORDER BY c.' + sort + ' ' + dir + ',c.application_no ' + dir + ',c.claim_id ' + dir;
+}
+async function claims(q = {}) {
+  const { where, params } = await claimFilter(q);
+  const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
   const limit = Math.min(500, Math.max(1, parseInt(q.limit, 10) || 50));
   const offset = Math.max(0, parseInt(q.offset, 10) || 0);
   const [{ total }] = await rows('SELECT COUNT(*) AS total FROM kd_claims_idms c' + clause, params);
@@ -194,8 +209,7 @@ async function claims(q = {}) {
       c.status,c.process_result AS processResult,c.approved,c.quantity,c.model_code AS modelCode,
       c.part_no AS partNo,c.part_name AS partName,c.description,
       c.labor_hour_price AS laborHourPrice,c.labor_hour_price_list AS laborHourPriceList
-     FROM kd_claims_idms c${clause}
-     ORDER BY c.${sort} ${dir},c.application_no ${dir},c.claim_id ${dir} LIMIT ? OFFSET ?`,
+     FROM kd_claims_idms c${clause}${claimOrder(q)} LIMIT ? OFFSET ?`,
     [...params, limit, offset]
   );
   const ids = list.map(r => r.claimId).filter(Boolean);
@@ -204,7 +218,7 @@ async function claims(q = {}) {
     [ids]
   ) : [];
   return {
-    total: Number(total), sort, dir: dir.toLowerCase(),
+    total: Number(total), sort: sortKeys.has(q.sort) ? q.sort : 'claim_date', dir: q.dir === 'asc' ? 'asc' : 'desc',
     rows: list.map(r => ({
       ...r, approved: Boolean(r.approved),
       createTime: utc(r.createTime),
@@ -213,6 +227,31 @@ async function claims(q = {}) {
       attachments: files.filter(f => f.claimId === r.claimId),
     })),
   };
+}
+async function exportClaims(q = {}) {
+  const { where, params } = await claimFilter(q);
+  const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
+  const list = await rows(
+    `SELECT c.claim_id AS claimId,c.application_no AS applicationNo,c.applicant,
+      c.claim_date AS claimDate,c.create_time AS createTime,c.claim_status AS claimStatus,
+      c.status,c.process_result AS processResult,c.approved,c.quantity,c.model_code AS modelCode,
+      c.part_no AS partNo,c.part_name AS partName,c.description,
+      c.labor_hour_price AS laborHourPrice,c.labor_hour_price_list AS laborHourPriceList,
+      c.application_dep AS applicationDep,c.claim_part_type AS claimPartType,
+      c.business_type AS businessType,c.brand_code AS brandCode
+     FROM kd_claims_idms c${clause}${claimOrder(q)}`,
+    params
+  );
+  const files = await rows(
+    'SELECT claim_id AS claimId,file_id AS fileId,file_name AS fileName,kind,size_bytes AS sizeBytes FROM kd_claim_attachments_idms ORDER BY file_name,file_id'
+  );
+  return list.map(r => ({
+    ...r,
+    approved: Boolean(r.approved),
+    laborHourPrice: Number(r.laborHourPrice || 0),
+    laborHourPriceList: Number(r.laborHourPriceList || 0),
+    attachments: files.filter(f => f.claimId === r.claimId),
+  }));
 }
 const utc = date => date ? String(date).replace(' ', 'T') + 'Z' : null;
 async function runs(limit = 25) {
@@ -238,5 +277,5 @@ async function saveSettings(obj) {
   );
 }
 module.exports = {
-  database, rows, bad, people, summary, analytics, claims, runs, settings, saveSettings,
+  database, rows, bad, people, summary, analytics, claims, exportClaims, claimFilter, runs, settings, saveSettings,
 };

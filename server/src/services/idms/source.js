@@ -10,6 +10,7 @@ const CLAIMS = '/sales/api/v1/kdClaims/forCurrentUser';
 const PAGE_SIZE = 500;
 const ACCOUNT_FILES = ['business number.txt', 'user name.txt', 'password.txt'];
 const ENCRYPTED_ACCOUNT = path.join(__dirname, '../../../config/idms/account.enc');
+const TRACKED_ACCOUNT_DIR = path.join(__dirname, '../../../config/idms/account');
 
 async function readEncryptedAccount() {
   let data;
@@ -31,19 +32,21 @@ async function readEncryptedAccount() {
 }
 
 async function readPlainAccount(dir) {
-  const values = await Promise.all(ACCOUNT_FILES.map(async file => {
-    const value = await fs.readFile(path.join(dir, file), 'utf8').catch(() => '');
-    return { file, value };
-  }));
-  const missing = values.filter(item => !item.value.trim());
-  const encryptedExists = await fs.access(ENCRYPTED_ACCOUNT).then(() => true, () => false);
-  if (missing.length) {
-    const hint = encryptedExists
-      ? ` Найден зашифрованный ${ENCRYPTED_ACCOUNT}; задайте IDMS_ACCOUNT_KEY в server/.env, чтобы использовать его.`
-      : '';
-    throw new Error(`Заполните файл IDMS «${missing[0].file}» в ${dir}.${hint}`);
+  const dirs = [dir, TRACKED_ACCOUNT_DIR].filter((value, index, array) => array.indexOf(value) === index);
+  let missing = [];
+  for (const candidate of dirs) {
+    const values = await Promise.all(ACCOUNT_FILES.map(async file => {
+      const value = await fs.readFile(path.join(candidate, file), 'utf8').catch(() => '');
+      return { file, value };
+    }));
+    missing = values.filter(item => !item.value.trim());
+    if (!missing.length) return values.map(item => item.value.trim());
   }
-  return values.map(item => item.value.trim());
+  const encryptedExists = await fs.access(ENCRYPTED_ACCOUNT).then(() => true, () => false);
+  const hint = encryptedExists
+    ? ` Найден зашифрованный ${ENCRYPTED_ACCOUNT}; задайте IDMS_ACCOUNT_KEY в server/.env, чтобы использовать его.`
+    : '';
+  throw new Error(`Заполните файл IDMS «${missing[0].file}» в ${dir} (или в ${TRACKED_ACCOUNT_DIR}).${hint}`);
 }
 
 async function readAccount() {
@@ -58,38 +61,83 @@ async function readAccount() {
 }
 
 async function signIn(page, account) {
-  const response = await page.goto(SITE, { waitUntil: 'domcontentloaded' });
-  if (response && !response.ok()) throw new Error(`Страница входа IDMS вернула HTTP ${response.status()}`);
-  const form = page.locator('#enterpriseCode');
-  await form.waitFor();
-  if (new URL(page.url()).origin !== SITE) throw new Error('Неожиданный адрес формы входа IDMS');
+  let lastError;
+  for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
+    try {
+      const response = await page.goto(SITE, { waitUntil: 'domcontentloaded' });
+      if (response && !response.ok()) throw new Error(`Страница входа IDMS вернула HTTP ${response.status()}`);
+      const form = page.locator('#enterpriseCode');
+      await form.waitFor();
+      if (new URL(page.url()).origin !== SITE) throw new Error('Неожиданный адрес формы входа IDMS');
+      try {
+        await form.fill(account[0]);
+        await page.locator('#username').fill(account[1]);
+        await page.locator('#password').fill(account[2]);
+        await page.locator('#login, button:has-text("login")').first().click();
+        await form.waitFor({ state: 'hidden' });
+        return;
+      } catch {
+        throw new Error('Вход IDMS не завершён. Проверьте учётную запись и форму входа.');
+      }
+    } catch (error) {
+      lastError = error;
+      if (!isTransientError(error) || attempt === RETRY_DELAYS.length) throw error;
+      await delay(retryDelay(attempt));
+    }
+  }
+  throw lastError;
+}
+
+const RETRY_DELAYS = [1000, 2000, 4000, 8000, 15000];
+const TRANSIENT_ERROR = /EAI_AGAIN|ENOTFOUND|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ERR_NAME_NOT_RESOLVED|ERR_CONNECTION|ERR_TIMED_OUT|fetch failed|network|socket hang up|timeout|aborted/i;
+const TRANSIENT_STATUS = new Set([429, 500, 502, 503, 504]);
+
+function retryDelay(attempt) {
+  return RETRY_DELAYS[Math.min(attempt, RETRY_DELAYS.length - 1)];
+}
+
+function isTransientError(error) {
+  return TRANSIENT_ERROR.test(String(error?.message || error || ''));
+}
+
+async function browserFetch(page, url) {
   try {
-    await form.fill(account[0]);
-    await page.locator('#username').fill(account[1]);
-    await page.locator('#password').fill(account[2]);
-    await page.locator('#login, button:has-text("login")').first().click();
-    await form.waitFor({ state: 'hidden' });
-  } catch {
-    throw new Error('Вход IDMS не завершён. Проверьте учётную запись и форму входа.');
+    return await page.evaluate(async url => {
+      try {
+        const response = await fetch(url, {
+          credentials: 'same-origin', headers: { Accept: 'application/json' },
+          signal: AbortSignal.timeout(45000),
+        });
+        let data = null;
+        try { data = await response.json(); } catch {}
+        return { status: response.status, data };
+      } catch (error) {
+        return { error: String(error?.message || error || 'fetch failed') };
+      }
+    }, url);
+  } catch (error) {
+    return { error: String(error?.message || error || 'browser fetch failed') };
   }
 }
 
 async function fetchPage(page, index, size, renew) {
   const url = SITE + CLAIMS + '?' + new URLSearchParams({ pageIndex: index, pageSize: size });
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    const response = await page.evaluate(async url => {
-      const result = await fetch(url, {
-        credentials: 'same-origin', headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(45000),
-      });
-      const json = result.ok ? await result.json().catch(() => null) : null;
-      return { status: result.status, payload: json?.payload };
-    }, url).catch(() => null);
-    if (Array.isArray(response?.payload?.content)) return response.payload;
-    if (attempt === 3) throw new Error(`Не удалось прочитать страницу ${index + 1} IDMS (HTTP ${response?.status ?? 'недоступен'})`);
-    if ([200, 401, 403].includes(response?.status)) await renew();
-    await delay(1000 * attempt);
+  let lastError = 'неизвестная ошибка';
+  for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
+    const response = await browserFetch(page, url);
+    if (Array.isArray(response?.data?.payload?.content)) return response.data.payload;
+    const status = response?.status;
+    lastError = response?.error || ('HTTP ' + (status ?? 'недоступен'));
+    if ([401, 403].includes(status) || (status === 200 && !Array.isArray(response?.data?.payload?.content))) {
+      await renew();
+    }
+    if (!response?.error && !TRANSIENT_STATUS.has(status) && ![401, 403].includes(status) && status !== 200) {
+      throw new Error(`Не удалось прочитать страницу ${index + 1} IDMS (${lastError})`);
+    }
+    if (attempt === RETRY_DELAYS.length) break;
+    await delay(retryDelay(attempt));
   }
+  throw new Error(`Не удалось прочитать страницу ${index + 1} IDMS (${lastError})`);
 }
 
 async function readAllPages(readPage) {
@@ -117,35 +165,35 @@ async function readAllPages(readPage) {
 
 async function fetchDetail(page, claim, renew) {
   const url = SITE + '/sales/api/v1/kdClaims/' + encodeURIComponent(claim.id) + '?isDetail=true&action=7';
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const response = await page.request.get(url, { timeout: 45000 });
-    try {
-      if (response.ok()) {
-        const data = await response.json();
-        if (!data || !data.payload || typeof data.payload !== 'object') {
-          throw new Error('В detail-карточке IDMS отсутствуют данные');
-        }
-        const detail = data.payload;
-        const hourDetails = Array.isArray(detail.hourDetails) ? detail.hourDetails : [];
-        const detailPrice = hourDetails.length
-          ? hourDetails.reduce((sum, item) => sum + (Number(item?.workingHourPrice) || 0), 0)
-          : (Number(detail.laborHourPrice) || 0);
-        return {
-          ...claim,
-          laborHourPrice: Math.round(detailPrice * 100) / 100,
-          laborHourPriceList: Number(claim.laborHourPrice) || 0,
-          hourDetails,
-        };
-      }
-      if (attempt || ![401, 403].includes(response.status())) {
-        throw new Error('IDMS detail HTTP ' + response.status());
-      }
-    } finally {
-      await response.dispose();
+  let lastError = 'неизвестная ошибка';
+  for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
+    const response = await browserFetch(page, url);
+    const status = response?.status;
+    if (status === 200 && response?.data?.payload && typeof response.data.payload === 'object') {
+      const detail = response.data.payload;
+      const hourDetails = Array.isArray(detail.hourDetails) ? detail.hourDetails : [];
+      const detailPrice = hourDetails.length
+        ? hourDetails.reduce((sum, item) => sum + (Number(item?.workingHourPrice) || 0), 0)
+        : (Number(detail.laborHourPrice) || 0);
+      return {
+        ...claim,
+        laborHourPrice: Math.round(detailPrice * 100) / 100,
+        laborHourPriceList: Number(claim.laborHourPrice) || 0,
+        hourDetails,
+      };
     }
-    await renew();
+    lastError = response?.error || (status === 200
+      ? 'в detail-карточке отсутствуют данные'
+      : 'HTTP ' + (status ?? 'недоступен'));
+    if ([401, 403].includes(status) || (status === 200 && (!response?.data?.payload || typeof response.data.payload !== 'object'))) {
+      await renew();
+    }
+    const retryable = Boolean(response?.error) || TRANSIENT_STATUS.has(status) || [401, 403].includes(status) || status === 200;
+    if (!retryable) throw new Error('IDMS detail ' + lastError);
+    if (attempt === RETRY_DELAYS.length) break;
+    await delay(retryDelay(attempt));
   }
-  throw new Error('Не удалось получить detail-карточку IDMS');
+  throw new Error('Не удалось получить detail-карточку IDMS: ' + lastError);
 }
 
 async function mapLimit(items, concurrency, mapper) {
@@ -162,10 +210,32 @@ async function mapLimit(items, concurrency, mapper) {
   return output;
 }
 
+async function launchBrowser(chromium) {
+  const preferred = process.env.IDMS_BROWSER_CHANNEL;
+  const channels = preferred ? [preferred] : [undefined, 'msedge', 'chrome'];
+  let lastError;
+  for (const channel of channels) {
+    try {
+      return await chromium.launch({ channel });
+    } catch (error) {
+      lastError = error;
+      if (!preferred && channel === undefined) {
+        console.warn('[IDMS] Playwright Chromium не установлен, пробую Microsoft Edge/Chrome');
+      }
+    }
+  }
+  throw new Error(
+    'Не найден браузер для сбора IDMS. Установите Chromium: npx playwright install chromium ' +
+    '(для службы SYSTEM задайте PLAYWRIGHT_BROWSERS_PATH=C:\\ProgramData\\ms-playwright и установите туда) ' +
+    'или установите Microsoft Edge и задайте IDMS_BROWSER_CHANNEL=msedge. ' +
+    'Последняя ошибка: ' + (lastError?.message || 'браузер не запущен')
+  );
+}
+
 async function withSession(work) {
   const account = await readAccount();
   const { chromium } = require('playwright');
-  const browser = await chromium.launch({ channel: process.env.IDMS_BROWSER_CHANNEL || undefined });
+  const browser = await launchBrowser(chromium);
   try {
     const context = await browser.newContext({ locale: 'en-US' });
     context.setDefaultTimeout(45000);
@@ -188,4 +258,4 @@ async function fetchClaims() {
   });
 }
 
-module.exports = { fetchClaims, readAllPages, mapLimit, withSession, readAccount, SITE };
+module.exports = { fetchClaims, fetchDetail, fetchPage, readAllPages, mapLimit, withSession, readAccount, browserFetch, SITE };

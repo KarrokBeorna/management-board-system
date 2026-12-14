@@ -1,11 +1,11 @@
 'use strict';
 const fs = require('node:fs/promises');
-const { createWriteStream } = require('node:fs');
-const { pipeline } = require('node:stream/promises');
 const path = require('node:path');
-const { createHash, randomUUID } = require('node:crypto');
+const { createHash } = require('node:crypto');
+const { setTimeout: delay } = require('node:timers/promises');
 const { database, rows, settings, saveSettings, bad } = require('./analytics');
-const { withSession, SITE } = require('./source');
+const { withSession, browserFetch, SITE } = require('./source');
+
 const baseDir = () =>
   path.resolve(__dirname, '../../..', process.env.IDMS_ATTACHMENTS_DIR || 'data/idms/attachments');
 const MAX_BYTES = 30 * 1024 * 1024;
@@ -45,86 +45,91 @@ async function fileFor(relative) {
 }
 
 async function readDetail(page, url, renew) {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const response = await page.request.get(url, { timeout: 45000 });
-    try {
-      if (response.ok()) {
-        const data = await response.json();
-        if (!data.payload) throw new Error('В карточке нет данных');
-        return data.payload;
-      }
-      if (attempt || ![401, 403].includes(response.status())) {
-        throw new Error('IDMS HTTP ' + response.status());
-      }
-    } finally {
-      await response.dispose();
+  let lastError = 'неизвестная ошибка';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const response = await browserFetch(page, url);
+    if (response?.status === 200 && response.data?.payload) return response.data.payload;
+    lastError = response?.error || ('IDMS HTTP ' + (response?.status ?? 'недоступен'));
+    if ([401, 403].includes(response?.status)) {
+      await renew();
+    } else if (!response?.error) {
+      throw new Error(lastError);
     }
-    await renew();
+    await delay(1000 * (attempt + 1));
   }
-  throw new Error('Не удалось получить detail-карточку IDMS');
+  throw new Error('Не удалось получить detail-карточку IDMS: ' + lastError);
 }
 
-async function downloadOriginal(page, id, renew, temp) {
+async function downloadOriginal(page, id, renew) {
   const url = SITE + '/api/v1/files/' + encodeURIComponent(id);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const cookies = await page.context().cookies(url);
-    const cookie = cookies.map(c => c.name + '=' + c.value).join('; ');
-    const response = await fetch(url, {
-      headers: { cookie }, signal: AbortSignal.timeout(90000),
-    });
-    if (!response.ok) {
-      await response.body?.cancel();
-      if (!attempt && [401, 403].includes(response.status)) {
-        await renew();
-        continue;
-      }
-      throw new Error('IDMS HTTP ' + response.status);
-    }
-    if (/text\/html/i.test(response.headers.get('content-type') || '') ||
-        Number(response.headers.get('content-length')) > MAX_BYTES) {
-      await response.body.cancel();
-      throw new Error('Недопустимый формат или размер файла');
-    }
-    let bytes = 0;
-    await pipeline(
-      response.body,
-      async function* (stream) {
-        for await (const chunk of stream) {
-          bytes += chunk.length;
-          if (bytes > MAX_BYTES) throw new Error('Файл больше 30 МБ');
-          yield chunk;
+  let lastError;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const cookies = await page.context().cookies(url);
+      const cookie = cookies.map(c => c.name + '=' + c.value).join('; ');
+      const response = await fetch(url, {
+        headers: { cookie }, signal: AbortSignal.timeout(90000),
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        if ([401, 403].includes(response.status) && attempt < 3) {
+          await renew();
+          continue;
         }
-      },
-      createWriteStream(temp, { flags: 'wx' })
-    );
-    return bytes;
+        throw new Error('IDMS HTTP ' + response.status);
+      }
+      if (/text\/html/i.test(response.headers.get('content-type') || '') ||
+          Number(response.headers.get('content-length')) > MAX_BYTES) {
+        await response.body?.cancel();
+        throw new Error('Недопустимый формат или размер файла');
+      }
+      const chunks = [];
+      let bytes = 0;
+      for await (const chunk of response.body) {
+        bytes += chunk.length;
+        if (bytes > MAX_BYTES) throw new Error('Файл больше 30 МБ');
+        chunks.push(Buffer.from(chunk));
+      }
+      return { buffer: Buffer.concat(chunks), size: bytes };
+    } catch (error) {
+      lastError = error;
+      if (attempt === 3 || !/EAI_AGAIN|ETIMEDOUT|ECONNRESET|ENOTFOUND|fetch failed|network|aborted/i.test(String(error.message))) {
+        throw error;
+      }
+      await delay(1000 * (attempt + 1));
+    }
   }
-  throw new Error('Не удалось скачать вложение IDMS');
+  throw lastError;
 }
 
-async function storeFile(page, renew, claim, item) {
-  const [existing] = await rows(
-    'SELECT relative_path AS rel FROM kd_claim_attachments_idms WHERE file_id=?',
+async function storeFile(conn, page, renew, claim, item) {
+  const [existing] = await conn.query(
+    `SELECT b.file_id AS blobId
+     FROM kd_claim_attachments_idms m
+     LEFT JOIN kd_claim_attachment_blobs_idms b ON b.file_id = m.file_id
+     WHERE m.file_id = ?`,
     [item.id]
   );
-  if (existing && await fileFor(existing.rel)) return false;
-  const hash = createHash('sha256').update(item.id).digest('hex');
-  const target = path.join(baseDir(), hash), temp = target + '.' + randomUUID();
-  try {
-    const size = await downloadOriginal(page, item.id, renew, temp);
-    await fs.rename(temp, target);
-    await rows(
-      `INSERT INTO kd_claim_attachments_idms
-        (file_id,claim_id,application_no,applicant,file_name,kind,relative_path,size_bytes,downloaded_at)
-       VALUES (?,?,?,?,?,?,?,?,UTC_TIMESTAMP())
-       ON DUPLICATE KEY UPDATE relative_path=VALUES(relative_path),size_bytes=VALUES(size_bytes),
-        file_name=VALUES(file_name),application_no=VALUES(application_no),
-        applicant=VALUES(applicant),kind=VALUES(kind),downloaded_at=UTC_TIMESTAMP()`,
-      [item.id, claim.claim_id, claim.application_no, claim.applicant, item.name, item.kind, hash, size]
-    );
-  } finally {
-    await fs.rm(temp, { force: true });
-  }
+  if (existing[0]?.blobId) return false;
+  const { buffer, size } = await downloadOriginal(page, item.id, renew);
+  const sha256 = createHash('sha256').update(buffer).digest('hex');
+  await conn.execute(
+    `INSERT INTO kd_claim_attachments_idms
+      (file_id,claim_id,application_no,applicant,file_name,kind,relative_path,size_bytes,downloaded_at)
+     VALUES (?,?,?,?,?,?,NULL,?,UTC_TIMESTAMP())
+     ON DUPLICATE KEY UPDATE claim_id=VALUES(claim_id),application_no=VALUES(application_no),
+      applicant=VALUES(applicant),file_name=VALUES(file_name),kind=VALUES(kind),
+      relative_path=NULL,size_bytes=VALUES(size_bytes),downloaded_at=UTC_TIMESTAMP()`,
+    [item.id, claim.claim_id, claim.application_no, claim.applicant, item.name, item.kind, size]
+  );
+  await conn.execute(
+    `INSERT INTO kd_claim_attachment_blobs_idms
+      (file_id,content,size_bytes,sha256,created_at,updated_at)
+     VALUES (?,?,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP())
+     ON DUPLICATE KEY UPDATE content=VALUES(content),size_bytes=VALUES(size_bytes),
+      sha256=VALUES(sha256),updated_at=UTC_TIMESTAMP()`,
+    [item.id, buffer, size, sha256]
+  );
   return true;
 }
 
@@ -137,7 +142,6 @@ async function sync(conn) {
     WHERE s.k IS NULL OR s.v < DATE_FORMAT(c.last_seen,'%Y-%m-%d %H:%i:%s')
     ORDER BY c.claim_id`);
   progress.totalClaims = queue.length;
-  await fs.mkdir(baseDir(), { recursive: true });
   if (queue.length) {
     await withSession(async (page, renew) => {
       for (const claim of queue) {
@@ -149,7 +153,7 @@ async function sync(conn) {
             renew
           );
           for (const item of extract(detail)) {
-            if (await storeFile(page, renew, claim, item)) progress.filesDownloaded++;
+            if (await storeFile(conn, page, renew, claim, item)) progress.filesDownloaded++;
           }
           await conn.execute(
             'INSERT INTO analytics_settings_idms (k,v) VALUES (?,?) ON DUPLICATE KEY UPDATE v=VALUES(v)',
@@ -217,9 +221,14 @@ async function status() {
   const [totals] = await rows(
     'SELECT COUNT(*) AS files,COALESCE(SUM(size_bytes),0) AS bytes FROM kd_claim_attachments_idms'
   );
+  const [blobs] = await rows(
+    `SELECT COUNT(*) AS files,COALESCE(SUM(size_bytes),0) AS bytes
+     FROM kd_claim_attachment_blobs_idms`
+  );
   const s = await settings();
   return {
     files: Number(totals.files || 0), bytes: Number(totals.bytes || 0),
+    blobs: Number(blobs.files || 0), blobBytes: Number(blobs.bytes || 0),
     running: active, progress,
     lastStatus: s.attachments_last_status,
     lastMessage: s.attachments_last_message,
@@ -230,12 +239,18 @@ async function status() {
 async function download(id) {
   if (typeof id !== 'string' || !id || id.length > 64) throw bad('Неверный идентификатор файла');
   const [meta] = await rows(
-    'SELECT relative_path AS rel,file_name AS name FROM kd_claim_attachments_idms WHERE file_id=?',
+    `SELECT m.relative_path AS rel,m.file_name AS name,b.content AS content
+     FROM kd_claim_attachments_idms m
+     LEFT JOIN kd_claim_attachment_blobs_idms b ON b.file_id = m.file_id
+     WHERE m.file_id = ?`,
     [id]
   );
+  if (meta && Buffer.isBuffer(meta.content)) {
+    return { buffer: meta.content, name: path.basename(meta.name || 'attachment') };
+  }
   const file = meta && await fileFor(meta.rel);
-  if (!file) throw Object.assign(new Error('Файл отсутствует на сервере'), { httpStatus: 404 });
+  if (!file) throw Object.assign(new Error('Файл отсутствует в БД и на сервере'), { httpStatus: 404 });
   return { file, name: path.basename(meta.name || 'attachment') };
 }
 
-module.exports = { trigger, status, download, extract };
+module.exports = { trigger, status, download, extract, downloadOriginal };
