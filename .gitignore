@@ -10,7 +10,7 @@
 /server/recordings
 /client/dist
 /logs
-/server/data
+
 
 /.mbs-build/
 /services/ncode/.venv/
