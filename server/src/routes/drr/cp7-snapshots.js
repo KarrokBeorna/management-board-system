@@ -5,7 +5,13 @@ const { getCompletedDayDate, getLastCompletedShiftCp7, getShiftLetterForSnapshot
 const { getWeekNumberForDate } = require('../../lib/shared');
 const { app } = require('../../app');
 const { notesPool, pool } = require('../../db');
-const { buildCp7ExcludedPartSql, CP7_GRACE_MS, getCp72TimesMap, isDefectNokCp7 } = require('./cp7');
+const {
+  buildCp7ExcludedPartSql,
+  CP7_GRACE_MS,
+  getCp72TimesMap,
+  isDefectNokCp7,
+  buildCp7MppString, // <-- ДОБАВЛЕНО
+} = require('./cp7');
 
 /* ====================================================================== */
 /* ================== DRR CP7 — СНИМКИ СМЕН ============================= */
@@ -41,12 +47,13 @@ async function saveDrrCp7Snapshot(shiftDate, shift, filterName) {
       const vins = cp72Rows.map(r => r.VIN);
       const ph = vins.map(() => '?').join(',');
 
-      // Исключаем «Штрих-код BZD» (в любой вариации написания) из расчёта.
+      // Исключаем «Штрих-код BZD».
+      // ДОБАВЛЕНО: d.PROBLEM_DESCRIPTION
       const [defectRows] = await pool.query(`
         SELECT
           d.VIN, d.STATUS, d.CREATION_TIME,
           d.REPAIR_TIME, d.REPAIR_TIME1,
-          wo.MODEL, d.PART_NAME, d.PROBLEM_TYPE, d.PROBLEM_GRADE
+          wo.MODEL, d.PART_NAME, d.PROBLEM_TYPE, d.PROBLEM_DESCRIPTION, d.PROBLEM_GRADE
         FROM at_qm_defect_info d
         LEFT JOIN work_order wo ON wo.VIN = d.VIN
         WHERE d.VIN IN (${ph})
@@ -67,14 +74,17 @@ async function saveDrrCp7Snapshot(shiftDate, shift, filterName) {
         if (isDefectNokCp7(d, cp72Ms)) {
           vinHasNok.set(d.VIN, true);
 
-          const mpp = `${d.MODEL || '-'} ${d.PART_NAME || ''} ${d.PROBLEM_TYPE || ''}`.trim();
+          // ИСПРАВЛЕНО: используем хелпер buildCp7MppString
+          const mpp = buildCp7MppString(d);
           const key = `${mpp}|${d.PROBLEM_GRADE || '-'}`;
+          
           if (!defectGroupMap.has(key)) {
             defectGroupMap.set(key, {
               mpp,
               model: d.MODEL || '',
-              part_name: d.PART_NAME || '',
-              problem_type: d.PROBLEM_TYPE || '',
+              part_name: (d.PART_NAME || '').trim(),
+              problem_type: (d.PROBLEM_TYPE || '').trim(),
+              problem_description: (d.PROBLEM_DESCRIPTION || '').trim(), // <-- ДОБАВЛЕНО
               grade: d.PROBLEM_GRADE || '-',
               defectCount: 0,
             });

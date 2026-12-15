@@ -415,4 +415,10 @@ app.get('/api/drr-cp7-mpp-vins', async (req, res) => {
   }
 });
 
-module.exports = { buildCp7ExcludedPartSql, CP7_GRACE_MS, getCp72TimesMap, isDefectNokCp7 };
+module.exports = { 
+  buildCp7ExcludedPartSql, 
+  CP7_GRACE_MS, 
+  getCp72TimesMap, 
+  isDefectNokCp7,
+  buildCp7MppString
+};
