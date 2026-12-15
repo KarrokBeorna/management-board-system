@@ -17,4 +17,8 @@ function setCache(map, key, data) {
   map.set(key, { ts: Date.now(), data });
 }
 
-module.exports = { getCache, setCache };
+function clearCache(map) {
+  map.clear();
+}
+
+module.exports = { getCache, setCache, clearCache };

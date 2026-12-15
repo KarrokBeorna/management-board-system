@@ -1,3 +1,4 @@
+import {ShopDirectory, UnlinkedExport, TypeSelect, request} from './ShopDirectory';
 import React, { useState, useEffect, useMemo } from 'react';
 import { QualityBars, QualityPie } from '../../../components/QualityChart';
 import * as XLSX from 'xlsx';
@@ -149,9 +150,9 @@ export default function DrrReportPage() {
   const [shopData, setShopData] = useState(null);
   const [shopLoading, setShopLoading] = useState(false);
   const [shopModel, setShopModel] = useState('ALL');
-  const [importingMapping, setImportingMapping] = useState(false);
-  const [exportingMapping, setExportingMapping] = useState(false);
-  const [showHelpMapping, setShowHelpMapping] = useState(false);
+  const [graphType,setGraphType]=useState('all');
+  const [topType,setTopType]=useState('all');
+  const [reportError,setReportError]=useState('');
 
   // ==== ТАБЛИЦЫ ИЗ DAILY DASHBOARD ====
   const yesterday = useMemo(() => {
@@ -229,13 +230,6 @@ export default function DrrReportPage() {
       setCount(defaults[newPeriod] || 3);
     }
   };
-
-  // Блокируем прокрутку страницы, пока открыта справка
-  useEffect(() => {
-    if (showHelpMapping) document.body.style.overflow = 'hidden';
-    else document.body.style.overflow = '';
-    return () => { document.body.style.overflow = ''; };
-  }, [showHelpMapping]);
 
   // ==== DRR загрузка ====
   useEffect(() => {
@@ -355,271 +349,21 @@ export default function DrrReportPage() {
       .finally(() => setWeekTop3Loading(false));
   }, [activeTab, currentWeek.start, currentWeek.end, shiftFilter]);
 
-  const loadDrrByShop = async () => {
-    setDrrLoading(true);
-    try {
-      const res = await fetch(`${API_BASE}/api/drr-by-shop?weeks=10`);
-      if (!res.ok) throw new Error('Ошибка загрузки DRR по цехам');
-      const json = await res.json();
-      setDrrData(json);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDrrLoading(false);
-    }
-  };
-
-  const loadShopData = async (shop) => {
-    setShopLoading(true);
-    try {
-      const params = new URLSearchParams({ shop, model: shopModel });
-      const res = await fetch(`${API_BASE}/api/shop-top-defects?${params.toString()}`);
-      if (!res.ok) throw new Error('Ошибка загрузки данных цеха');
-      const json = await res.json();
-      setShopData(json);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setShopLoading(false);
-    }
-  };
-
-  const handleMappingImport = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    e.target.value = '';
-
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      try {
-        setImportingMapping(true);
-        const data = new Uint8Array(event.target.result);
-        const workbook = XLSX.read(data, { type: 'array' });
-        const sheetName = workbook.SheetNames[0];
-        const sheet = workbook.Sheets[sheetName];
-        const json = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false });
-
-        if (!json.length) {
-          alert('Файл пуст или не содержит строк');
-          return;
-        }
-
-        const headers = Object.keys(json[0] || {});
-        console.log('📋 Колонки файла:', headers);
-        console.log('📋 Первая строка:', json[0]);
-
-        const norm = (s) =>
-          String(s ?? '')
-            .replace(/^\uFEFF/, '')
-            .trim()
-            .toLowerCase()
-            .replace(/[\s_\-]+/g, '');
-
-        const findHeader = (aliases) => {
-          for (const h of headers) {
-            if (aliases.includes(norm(h))) return h;
-          }
-          return null;
-        };
-
-        const partKey = findHeader([
-          'partdefect', 'partname', 'part', 'part_name', 'partn',
-          'деталь', 'наименованиедетали', 'названиедетали', 'наименование',
-        ]);
-        const defectKey = findHeader([
-          'defecttype', 'defect_type', 'type', 'defect',
-          'problemtype', 'problem_type', 'defectname',
-          'тип', 'типдефекта', 'названиедефекта', 'дефект',
-        ]);
-        const shopKey = findHeader([
-          'shop', 'workshop', 'цех', 'workshopname', 'подразделение',
-        ]);
-
-        if (!partKey || !defectKey || !shopKey) {
-          alert(
-            'Не найдены нужные колонки.\n\n' +
-            'В файле есть: ' + headers.join(', ') + '\n\n' +
-            'Ожидаются:\n' +
-            '• Деталь: PartDefect / part_name / Деталь\n' +
-            '• Дефект: defect_type / Тип / PROBLEM_TYPE\n' +
-            '• Цех: shop / Цех / Workshop'
-          );
-          return;
-        }
-
-        const shopMap = {
-          // EN
-          'body': 'BS', 'bodyshop': 'BS',
-          'assembly': 'AS', 'assemblyshop': 'AS',
-          'paint': 'PS', 'paintshop': 'PS',
-          'logistics': 'LS', 'logistic': 'LS',
-          'bs': 'BS', 'as': 'AS', 'ps': 'PS', 'ls': 'LS',
-          // RU
-          'сборка': 'AS', 'сборочный': 'AS', 'цехсборки': 'AS',
-          'сварка': 'BS', 'сварочный': 'BS', 'цехсварки': 'BS',
-          'окраска': 'PS', 'окрасочный': 'PS', 'цехокраски': 'PS',
-          'логистика': 'LS', 'цехлогистики': 'LS', 'логистический': 'LS',
-          // ИСКЛЮЧЕНИЕ из всех цехов — сохраняется в БД как '0'
-          '0': '0',
-          'none': '0',
-          'no': '0',
-          'excluded': '0',
-          'exclude': '0',
-          'неотносится': '0',
-          'исключить': '0',
-          'исключено': '0',
-          'нет': '0',
-        };
-
-        const skipped = [];
-        const mappings = [];
-
-        json.forEach((row, i) => {
-          const rawPart = String(row[partKey] ?? '').trim();
-          const rawDefect = String(row[defectKey] ?? '').trim();
-          const rawShop = String(row[shopKey] ?? '').trim();
-          const mappedShop = shopMap[norm(rawShop)] || null;
-
-          if (!rawPart || !rawDefect || !mappedShop) {
-            if (rawPart || rawDefect || rawShop) {
-              skipped.push({
-                row: i + 2,
-                part: rawPart,
-                defect: rawDefect,
-                shop: rawShop,
-                reason: !mappedShop ? `shop "${rawShop}" не распознан` : 'пустое поле',
-              });
-            }
-            return;
-          }
-
-          mappings.push({
-            part_name: rawPart,
-            defect_type: rawDefect,
-            shop: mappedShop,
-          });
-        });
-
-        // Дедупликация внутри файла. Побеждает последняя строка.
-        const byKey = new Map();
-        const dupes = [];
-        mappings.forEach(m => {
-          const k = `${m.part_name}|${m.defect_type}`;
-          if (byKey.has(k)) {
-            dupes.push({
-              part: m.part_name,
-              defect: m.defect_type,
-              replacedShop: byKey.get(k).shop,
-              keptShop: m.shop,
-            });
-          }
-          byKey.set(k, m);
-        });
-        const dedupedMappings = Array.from(byKey.values());
-
-        console.log('✅ К отправке (уникальных):', dedupedMappings.length);
-        console.log('🔁 Дублей в файле:', dupes.length);
-        console.log('⚠️ Пропущено:', skipped.length);
-        if (skipped.length) console.table(skipped.slice(0, 20));
-        if (dupes.length) console.table(dupes.slice(0, 20));
-
-        if (!dedupedMappings.length) {
-          alert(
-            'Ни одна строка не распознана.\n\n' +
-            'Первая строка файла:\n' + JSON.stringify(json[0], null, 2) + '\n\n' +
-            'В колонке shop допустимы: AS / BS / PS / LS / 0 (исключить) / пусто или - (пропустить).\n' +
-            'Точные причины — в консоли (F12).'
-          );
-          return;
-        }
-
-        const res = await fetch(`${API_BASE}/api/part-defect-shop-mapping`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ mappings: dedupedMappings }),
-        });
-
-        if (!res.ok) {
-          const text = await res.text().catch(() => '');
-          throw new Error(`HTTP ${res.status}: ${text}`);
-        }
-
-        await res.json();
-
-        let msg = `✅ Загружено ${dedupedMappings.length} записей`;
-        if (dupes.length) {
-          msg += `\n🔁 В файле было ${dupes.length} дублей (оставлено последнее значение shop)`;
-        }
-        if (skipped.length) {
-          msg += `\n⚠️ Пропущено ${skipped.length}:\n` +
-            skipped.slice(0, 5).map(s => `• стр.${s.row}: ${s.reason}`).join('\n');
-          if (skipped.length > 5) msg += `\n… и ещё ${skipped.length - 5}`;
-        }
-        alert(msg);
-        loadDrrByShop();
-      } catch (err) {
-        console.error(err);
-        alert('Ошибка импорта: ' + err.message);
-      } finally {
-        setImportingMapping(false);
-      }
-    };
-    reader.readAsArrayBuffer(file);
-  };
-
-  const handleMappingExport = async () => {
-    try {
-      setExportingMapping(true);
-      const res = await fetch(`${API_BASE}/api/part-defect-shop-mapping`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const rows = await res.json();
-
-      if (!Array.isArray(rows) || rows.length === 0) {
-        alert('Справочник пуст — нечего экспортировать');
-        return;
-      }
-
-      const exportData = rows.map(r => ({
-        shop: r.shop || '',
-        part_name: r.part_name || '',
-        defect_type: r.defect_type || '',
-      }));
-
-      const ws = XLSX.utils.json_to_sheet(exportData);
-      ws['!cols'] = [
-        { wch: 10 },
-        { wch: 45 },
-        { wch: 35 },
-      ];
-
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Mapping');
-      const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-
-      const today = new Date().toISOString().slice(0, 10);
-      saveAs(
-        new Blob([buf], { type: 'application/octet-stream' }),
-        `Справочник_дефектов_${today}.xlsx`
-      );
-    } catch (err) {
-      console.error('Ошибка экспорта справочника:', err);
-      alert('Ошибка экспорта: ' + err.message);
-    } finally {
-      setExportingMapping(false);
-    }
-  };
-
-  useEffect(() => {
-    if (activeTab === 'workshops') {
-      loadDrrByShop();
-    }
-  }, [activeTab]);
-
-  useEffect(() => {
-    if (activeTab === 'workshops' && ['AS', 'BS', 'PS', 'LS'].includes(shopTab)) {
-      loadShopData(shopTab);
-    }
-  }, [shopTab, shopModel, activeTab]);
+  useEffect(()=>{
+    if(activeTab!=='workshops'||shopTab==='mapping')return;
+    const controller=new AbortController();
+    const graph=shopTab==='graphs';
+    const setData=graph?setDrrData:setShopData;
+    const setBusy=graph?setDrrLoading:setShopLoading;
+    const params=new URLSearchParams({model:shopModel,defectType:graph?graphType:topType});
+    if(!graph)params.set('shop',shopTab);
+    setBusy(true);setData(null);setReportError('');
+    request('/api/'+(graph?'drr-by-shop':'shop-top-defects')+'?'+params,{signal:controller.signal})
+      .then(data=>{if(!controller.signal.aborted)setData(data);})
+      .catch(err=>{if(!controller.signal.aborted)setReportError(err.message);})
+      .finally(()=>{if(!controller.signal.aborted)setBusy(false);});
+    return ()=>controller.abort();
+  },[activeTab,shopTab,shopModel,graphType,topType]);
 
   const chartData = useMemo(() => {
     return dataPoints.map(point => {
@@ -1019,47 +763,16 @@ export default function DrrReportPage() {
               background: shopTab === 'LS' ? '#8B5CF6' : '#F3F4F6',
             }}>🚚 Логистика</button>
 
-            <div style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}>
-              <button
-                onClick={handleMappingExport}
-                disabled={exportingMapping}
-                style={{
-                  ...buttonStyle,
-                  background: '#0891B2',
-                  cursor: exportingMapping ? 'wait' : 'pointer',
-                  opacity: exportingMapping ? 0.7 : 1,
-                }}
-              >
-                {exportingMapping ? '⏳ Экспорт...' : '📤 Экспорт справочника'}
-              </button>
-
-              <label style={{ ...buttonStyle, background: '#8B5CF6', cursor: 'pointer' }}>
-                {importingMapping ? '⏳ Импорт...' : '📋 Импорт справочника'}
-                <input
-                  type="file"
-                  accept=".xlsx, .xls"
-                  onChange={handleMappingImport}
-                  style={{ display: 'none' }}
-                />
-              </label>
-
-              <button
-                onClick={() => setShowHelpMapping(true)}
-                title="Как заполнять справочник"
-                style={{
-                  ...buttonStyle,
-                  background: '#0F172A',
-                  padding: '8px 14px',
-                  fontSize: 16,
-                  minWidth: 40,
-                  justifyContent: 'center',
-                }}
-              >
-                ?
-              </button>
-            </div>
+            <button style={tabStyle(shopTab==='mapping')} onClick={()=>setShopTab('mapping')}>Привязка бригад</button>
+            <UnlinkedExport models={availableModels}/>
           </div>
-
+          <details className="drr-help"><summary>Как рассчитывается отчёт</summary><p>Дефект относится к цеху бригады, назначенной в бригадном отчёте. Одной бригаде можно назначить один цех. Отсутствие на посту PIP относится к LS в первую очередь.</p><p>Online — дефект создан до первого сканирования CP72 в MES или в течение 15 минут после него включительно. Остальные дефекты относятся к Offline. Знаменатель для всех цехов — число уникальных VIN в трекинге за неделю с учётом модели. Для AS график показывает 100 − DRR.</p><p>В выгрузке непривязанных указано, чего не хватает: назначения бригады для дефекта или цеха для бригады.</p></details>
+          {shopTab==='mapping'&&<ShopDirectory/>}
+          {shopTab==='graphs'&&<div className="drr-fields drr-graph-filters">
+            <label>Модель <select value={shopModel} onChange={e=>setShopModel(e.target.value)} style={inputStyle}>{availableModels.map(m=><option key={m} value={m}>{m==='ALL'?'Все':m}</option>)}</select></label>
+            <TypeSelect value={graphType} onChange={setGraphType}/>
+          </div>}
+          {reportError&&shopTab!=='mapping'&&<p role="alert">{reportError}</p>}
           {shopTab === 'graphs' && (
             <>
               {drrLoading ? (
@@ -1089,7 +802,7 @@ export default function DrrReportPage() {
 
                 </>
               ) : (
-                <p style={{ textAlign: 'center', padding: 40, color: '#6B7280' }}>Нет данных. Загрузите справочник.</p>
+                <p style={{ textAlign: 'center', padding: 40, color: '#6B7280' }}>Нет данных для выбранных фильтров.</p>
               )}
             </>
           )}
@@ -1113,6 +826,7 @@ export default function DrrReportPage() {
                 </div>
               </div>
 
+              <div className="drr-fields drr-graph-filters"><TypeSelect value={topType} onChange={setTopType}/></div>
               {shopLoading ? (
                 <LoadingDots />
               ) : shopData && shopData.data.length > 0 ? (
@@ -1161,7 +875,7 @@ export default function DrrReportPage() {
                   </div>
                 </div>
               ) : (
-                <p style={{ textAlign: 'center', padding: 40, color: '#6B7280' }}>Нет данных. Загрузите справочник.</p>
+                <p style={{ textAlign: 'center', padding: 40, color: '#6B7280' }}>Нет данных для выбранных фильтров.</p>
               )}
             </div>
           )}
@@ -1194,245 +908,7 @@ export default function DrrReportPage() {
         </div>
       )}
 
-      {/* ===== МОДАЛКА-СПРАВКА ПО СПРАВОЧНИКУ ===== */}
-      {showHelpMapping && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 0, left: 0, right: 0, bottom: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.72)',
-            backdropFilter: 'blur(4px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 3000,
-            padding: 20,
-          }}
-          onClick={() => setShowHelpMapping(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              backgroundColor: '#FFFFFF',
-              borderRadius: 20,
-              boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)',
-              width: '100%',
-              maxWidth: 880,
-              maxHeight: '90vh',
-              display: 'flex',
-              flexDirection: 'column',
-              fontFamily: 'Inter, Segoe UI, Arial, sans-serif',
-              color: '#1E293B',
-            }}
-          >
-            <div style={{
-              padding: '20px 28px',
-              borderBottom: '1px solid #E2E8F0',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexShrink: 0,
-            }}>
-              <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#1E293B' }}>
-                📋 Как заполнять справочник дефектов
-              </h2>
-              <button
-                onClick={() => setShowHelpMapping(false)}
-                style={{
-                  background: 'none', border: 'none',
-                  fontSize: 26, cursor: 'pointer', color: '#64748B',
-                  lineHeight: 1, padding: 4,
-                }}
-              >
-                ×
-              </button>
-            </div>
 
-            <div style={{ padding: '24px 28px', overflowY: 'auto', fontSize: 14, lineHeight: 1.6 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 700, color: '#0F172A', margin: '0 0 10px 0' }}>
-                🔄 Как это работает
-              </h3>
-              <ol style={{ paddingLeft: 20, margin: '0 0 20px 0' }}>
-                <li>Нажмите <b>📤 Экспорт справочника</b> — скачается файл со всеми текущими записями.</li>
-                <li>Откройте его в Excel, отредактируйте или добавьте строки.</li>
-                <li>Сохраните файл в формате <b>.xlsx</b>.</li>
-                <li>Нажмите <b>📋 Импорт справочника</b> и выберите файл.</li>
-              </ol>
-
-              <h3 style={{ fontSize: 16, fontWeight: 700, color: '#0F172A', margin: '0 0 10px 0' }}>
-                📊 Три колонки файла
-              </h3>
-              <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 20, fontSize: 13 }}>
-                <thead>
-                  <tr style={{ backgroundColor: '#F1F5F9' }}>
-                    <th style={{ padding: '8px 12px', textAlign: 'left', borderBottom: '2px solid #CBD5E1', width: 140 }}>Колонка</th>
-                    <th style={{ padding: '8px 12px', textAlign: 'left', borderBottom: '2px solid #CBD5E1' }}>Что писать</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0', fontWeight: 600 }}>shop</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0' }}>Код цеха (см. таблицу ниже)</td>
-                  </tr>
-                  <tr>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0', fontWeight: 600 }}>part_name</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0' }}>Название детали — как в MES (без пробелов в начале/конце)</td>
-                  </tr>
-                  <tr>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0', fontWeight: 600 }}>defect_type</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0' }}>Тип дефекта — как в MES</td>
-                  </tr>
-                </tbody>
-              </table>
-
-              <h3 style={{ fontSize: 16, fontWeight: 700, color: '#0F172A', margin: '0 0 10px 0' }}>
-                🏭 Значения колонки <code style={{ background: '#F1F5F9', padding: '2px 6px', borderRadius: 4 }}>shop</code>
-              </h3>
-              <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 20, fontSize: 13 }}>
-                <thead>
-                  <tr style={{ backgroundColor: '#F1F5F9' }}>
-                    <th style={{ padding: '8px 12px', textAlign: 'left', borderBottom: '2px solid #CBD5E1', width: 140 }}>Значение</th>
-                    <th style={{ padding: '8px 12px', textAlign: 'left', borderBottom: '2px solid #CBD5E1' }}>Что произойдёт</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0', fontWeight: 700, color: '#F59E0B' }}>AS</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0' }}>Пара учитывается в <b>цехе сборки</b></td>
-                  </tr>
-                  <tr>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0', fontWeight: 700, color: '#3B82F6' }}>BS</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0' }}>Пара учитывается в <b>цехе сварки</b></td>
-                  </tr>
-                  <tr>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0', fontWeight: 700, color: '#10B981' }}>PS</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0' }}>Пара учитывается в <b>цехе окраски</b></td>
-                  </tr>
-                  <tr>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0', fontWeight: 700, color: '#8B5CF6' }}>LS</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0' }}>Пара учитывается в <b>цехе логистики</b></td>
-                  </tr>
-                  <tr>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0', fontWeight: 700, color: '#64748B' }}>0</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0' }}>
-                      <b>Исключить из всех цехов</b> — пара остаётся в БД, но не учитывается ни в AS, ни в BS, ни в PS, ни в LS.
-                    </td>
-                  </tr>
-                  <tr>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0', fontWeight: 700, color: '#94A3B8' }}>пусто или —</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0' }}>
-                      <b>Пропустить строку</b> — ничего не изменится в БД для этой пары.
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-
-              <h3 style={{ fontSize: 16, fontWeight: 700, color: '#0F172A', margin: '0 0 10px 0' }}>
-                🔤 Распознаваемые синонимы
-              </h3>
-              <ul style={{ paddingLeft: 20, margin: '0 0 20px 0' }}>
-                <li><b>AS</b> → также <code>Assembly</code>, <code>Сборка</code>, <code>Сборочный</code>, <code>Цех сборки</code></li>
-                <li><b>BS</b> → также <code>Body</code>, <code>Сварка</code>, <code>Сварочный</code>, <code>Цех сварки</code></li>
-                <li><b>PS</b> → также <code>Paint</code>, <code>Окраска</code>, <code>Окрасочный</code>, <code>Цех окраски</code></li>
-                <li><b>LS</b> → также <code>Logistics</code>, <code>Логистика</code>, <code>Цех логистики</code></li>
-                <li><b>0</b> → также <code>none</code>, <code>no</code>, <code>excluded</code>, <code>исключить</code>, <code>не относится</code>, <code>нет</code></li>
-              </ul>
-
-              <h3 style={{ fontSize: 16, fontWeight: 700, color: '#0F172A', margin: '0 0 10px 0' }}>
-                ⚠️ Важные правила
-              </h3>
-              <div style={{ backgroundColor: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: 10, padding: '12px 16px', marginBottom: 16 }}>
-                <ul style={{ paddingLeft: 20, margin: 0 }}>
-                  <li style={{ marginBottom: 6 }}>
-                    <b>Одна пара = один цех.</b> Нельзя, чтобы «BDM + Нарушена работа» была одновременно и в AS, и в BS, и в LS. Если попытаетесь — победит последняя строка в файле.
-                  </li>
-                  <li style={{ marginBottom: 6 }}>
-                    <b>Правка part_name или defect_type = новая строка.</b> Импорт обновляет только <code>shop</code> для существующей пары. Если изменить название детали или дефекта — добавится новая запись, а старая останется в БД (для чистки нужен SQL).
-                  </li>
-                  <li style={{ marginBottom: 6 }}>
-                    <b>Удаление строки из Excel не удаляет из БД.</b> Если строку нужно убрать — сначала экспорт, потом SQL DELETE, потом импорт.
-                  </li>
-                  <li>
-                    <b>Регистр не важен при сравнении.</b> Но <code>part_name</code> и <code>defect_type</code> в БД останутся в том виде, в каком попали туда в первый раз.
-                  </li>
-                </ul>
-              </div>
-
-              <h3 style={{ fontSize: 16, fontWeight: 700, color: '#0F172A', margin: '0 0 10px 0' }}>
-                🔁 Дубли в файле
-              </h3>
-              <p style={{ margin: '0 0 16px 0' }}>
-                Если в Excel окажутся две строки с одинаковой парой <code>(part_name, defect_type)</code>, применится значение <b>последней</b> строки. Импорт предупредит об этом в алерте после завершения.
-              </p>
-
-              <h3 style={{ fontSize: 16, fontWeight: 700, color: '#0F172A', margin: '0 0 10px 0' }}>
-                ✅ Пример
-              </h3>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                <thead>
-                  <tr style={{ backgroundColor: '#F1F5F9' }}>
-                    <th style={{ padding: '8px 12px', textAlign: 'left', borderBottom: '2px solid #CBD5E1' }}>shop</th>
-                    <th style={{ padding: '8px 12px', textAlign: 'left', borderBottom: '2px solid #CBD5E1' }}>part_name</th>
-                    <th style={{ padding: '8px 12px', textAlign: 'left', borderBottom: '2px solid #CBD5E1' }}>defect_type</th>
-                    <th style={{ padding: '8px 12px', textAlign: 'left', borderBottom: '2px solid #CBD5E1' }}>Результат</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0', color: '#F59E0B', fontWeight: 700 }}>AS</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0' }}>BDM</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0' }}>Нарушена работа</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0', color: '#16A34A' }}>→ в цехе сборки</td>
-                  </tr>
-                  <tr>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0', color: '#8B5CF6', fontWeight: 700 }}>LS</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0' }}>Упаковка</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0' }}>Повреждение</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0', color: '#16A34A' }}>→ в цехе логистики</td>
-                  </tr>
-                  <tr>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0', color: '#64748B', fontWeight: 700 }}>0</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0' }}>BDM</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0' }}>Сбой программирования</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0', color: '#64748B' }}>→ нигде не учитывается</td>
-                  </tr>
-                  <tr>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0', color: '#94A3B8', fontStyle: 'italic' }}>—</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0' }}>Капот</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0' }}>Вмятина</td>
-                    <td style={{ padding: '8px 12px', borderBottom: '1px solid #E2E8F0', color: '#94A3B8' }}>→ пропущено</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <div style={{
-              padding: '16px 28px',
-              borderTop: '1px solid #E2E8F0',
-              display: 'flex',
-              justifyContent: 'flex-end',
-              flexShrink: 0,
-            }}>
-              <button
-                onClick={() => setShowHelpMapping(false)}
-                style={{
-                  padding: '10px 24px',
-                  borderRadius: 10,
-                  border: 'none',
-                  background: '#2563EB',
-                  color: '#FFFFFF',
-                  fontWeight: 700,
-                  fontSize: 14,
-                  cursor: 'pointer',
-                  boxShadow: '0 4px 12px rgba(37,99,235,0.25)',
-                }}
-              >
-                Понятно
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
