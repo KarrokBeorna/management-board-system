@@ -160,6 +160,14 @@ export default function HoldsSgpPage() {
   const [lastUpdate, setLastUpdate] = useState(null);
   const [reportView, setReportView] = useState('batch');
 
+  // Все активные VIN по холдам (для точного подсчёта уникальных машин)
+  const [allHoldVins, setAllHoldVins] = useState([]);
+  const [allHoldVinsLoading, setAllHoldVinsLoading] = useState(false);
+  const [allHoldVinsError, setAllHoldVinsError] = useState(null);
+
+  // Режим подсчёта в блоке "Холды по моделям": 'vins' | 'reasons'
+  const [holdsCountMode, setHoldsCountMode] = useState('vins');
+
   // Аналитика
   const [retroData, setRetroData] = useState([]);
   const [uniqueVinsByDate, setUniqueVinsByDate] = useState({});
@@ -218,6 +226,35 @@ export default function HoldsSgpPage() {
     if (allModels.length > 0 && selectedModels.length === 0) setSelectedModels(allModels);
   }, [allModels]);
 
+  // Карта уникальных VIN по моделям и причинам (из /api/holds-sgp-all-vins)
+  const holdsVinsByModel = useMemo(() => {
+    const map = new Map();
+    if (!Array.isArray(allHoldVins)) return map;
+
+    allHoldVins.forEach(item => {
+      if (!item.model || !item.vin) return;
+      if (!map.has(item.model)) {
+        map.set(item.model, {
+          allVins: new Set(),
+          batch: new Map(),      // issue_desc -> Set(vin)
+          aggregated: new Map(), // aggregateReason -> Set(vin)
+        });
+      }
+      const modelEntry = map.get(item.model);
+      modelEntry.allVins.add(item.vin);
+
+      const rawDesc = item.issue_desc || 'Без описания';
+      if (!modelEntry.batch.has(rawDesc)) modelEntry.batch.set(rawDesc, new Set());
+      modelEntry.batch.get(rawDesc).add(item.vin);
+
+      const aggDesc = aggregateReason(rawDesc) || 'Без описания';
+      if (!modelEntry.aggregated.has(aggDesc)) modelEntry.aggregated.set(aggDesc, new Set());
+      modelEntry.aggregated.get(aggDesc).add(item.vin);
+    });
+
+    return map;
+  }, [allHoldVins]);
+
   const generateDates = () => {
     const dates = [];
     const today = new Date();
@@ -233,16 +270,33 @@ export default function HoldsSgpPage() {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${API_BASE}/api/holds-sgp`);
+      setAllHoldVinsLoading(true);
+      setAllHoldVinsError(null);
+
+      const [res, vinsRes] = await Promise.all([
+        fetch(`${API_BASE}/api/holds-sgp`),
+        fetch(`${API_BASE}/api/holds-sgp-all-vins`)
+      ]);
+
       if (!res.ok) throw new Error('Ошибка загрузки данных');
       const json = await res.json();
       setRawData(json);
+
+      if (vinsRes.ok) {
+        const vinsJson = await vinsRes.json();
+        setAllHoldVins(Array.isArray(vinsJson) ? vinsJson : []);
+      } else {
+        setAllHoldVins([]);
+        setAllHoldVinsError('Не удалось загрузить список VIN для подсчёта уникальных машин');
+      }
+
       setError(null);
       setLastUpdate(new Date());
     } catch (err) {
       setError('Нет данных');
     } finally {
       setLoading(false);
+      setAllHoldVinsLoading(false);
     }
   };
 
@@ -921,48 +975,198 @@ export default function HoldsSgpPage() {
             )}
           </div>
 
+          {/* ===== БЛОК: ХОЛДЫ ПО МОДЕЛЯМ ===== */}
           <div style={cardStyle}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#1F2937', marginBottom: 20 }}>📊 Холды по моделям</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 20 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 8 }}>
+              <div>
+                <h2 style={{ fontSize: 20, fontWeight: 700, color: '#1F2937', margin: 0 }}>📊 Холды по моделям</h2>
+                <div style={{ fontSize: 12, color: '#6B7280', marginTop: 4 }}>
+                  {holdsCountMode === 'vins'
+                    ? 'Уникальные заблокированные машины (активные холды по всему заводу, не только In stock)'
+                    : 'Сумма по причинам/ответственным (один VIN с несколькими причинами учитывается несколько раз)'}
+                </div>
+              </div>
+
+              {/* Кнопка переключения режима */}
+              <div style={{ display: 'inline-flex', background: '#F3F4F6', borderRadius: 10, padding: 3, border: '1px solid #E5E7EB' }}>
+                <button
+                  onClick={() => setHoldsCountMode('vins')}
+                  style={{
+                    padding: '6px 14px',
+                    borderRadius: 8,
+                    border: 'none',
+                    fontWeight: 700,
+                    fontSize: 12,
+                    cursor: 'pointer',
+                    background: holdsCountMode === 'vins' ? '#2563EB' : 'transparent',
+                    color: holdsCountMode === 'vins' ? '#FFFFFF' : '#4B5563',
+                    boxShadow: holdsCountMode === 'vins' ? '0 2px 6px rgba(37,99,235,0.25)' : 'none',
+                    transition: 'all 0.2s',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
+                >
+                  🚗 шт. VIN
+                </button>
+                <button
+                  onClick={() => setHoldsCountMode('reasons')}
+                  style={{
+                    padding: '6px 14px',
+                    borderRadius: 8,
+                    border: 'none',
+                    fontWeight: 700,
+                    fontSize: 12,
+                    cursor: 'pointer',
+                    background: holdsCountMode === 'reasons' ? '#2563EB' : 'transparent',
+                    color: holdsCountMode === 'reasons' ? '#FFFFFF' : '#4B5563',
+                    boxShadow: holdsCountMode === 'reasons' ? '0 2px 6px rgba(37,99,235,0.25)' : 'none',
+                    transition: 'all 0.2s',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
+                >
+                  📋 шт. Причин блокировок
+                </button>
+              </div>
+            </div>
+
+            {allHoldVinsError && (
+              <div style={{ padding: '8px 12px', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, color: '#991B1B', fontSize: 12, marginBottom: 12 }}>
+                ⚠️ {allHoldVinsError}. Показаны данные по причинам.
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 20, marginTop: 12 }}>
               {allModels.map(modelFilter => {
                 const source = analyticsView === 'batch' ? filteredData : filteredDataAggregated;
                 const filtered = source.filter(d => d.model === modelFilter).sort((a, b) => b.quantity - a.quantity);
-                if (filtered.length === 0) return null;
-                const totalCount = filtered.reduce((sum, d) => sum + (d.quantity || 0), 0);
+                const vinsStats = holdsVinsByModel.get(modelFilter);
+                const uniqueVinsCount = vinsStats?.allVins.size || 0;
+                const reasonsTotalCount = filtered.reduce((sum, d) => sum + (d.quantity || 0), 0);
+
+                if (filtered.length === 0 && uniqueVinsCount === 0) return null;
+
+                // Подготавливаем строки таблицы в зависимости от режима
+                let rowsToRender = [];
+
+                if (holdsCountMode === 'vins') {
+                  const reasonMap = analyticsView === 'aggregated' ? vinsStats?.aggregated : vinsStats?.batch;
+                  if (reasonMap && reasonMap.size > 0) {
+                    rowsToRender = Array.from(reasonMap.entries()).map(([issue_desc, vinSet]) => {
+                      const reasonsQty = filtered
+                        .filter(d =>
+                          analyticsView === 'aggregated'
+                            ? aggregateReason(d.issue_desc) === issue_desc
+                            : d.issue_desc === issue_desc
+                        )
+                        .reduce((sum, d) => sum + (d.quantity || 0), 0);
+                      return {
+                        issue_desc,
+                        quantity: vinSet.size,
+                        unique_vins: vinSet.size,
+                        reasons_qty: reasonsQty,
+                      };
+                    }).sort((a, b) => b.quantity - a.quantity);
+                  } else {
+                    rowsToRender = filtered.map(row => ({
+                      ...row,
+                      unique_vins: 0,
+                      reasons_qty: row.quantity,
+                    }));
+                  }
+                } else {
+                  rowsToRender = filtered.map(row => {
+                    let uv = 0;
+                    if (vinsStats) {
+                      if (analyticsView === 'aggregated') {
+                        const agg = aggregateReason(row.issue_desc);
+                        uv = vinsStats.aggregated.get(agg)?.size || 0;
+                      } else {
+                        uv = vinsStats.batch.get(row.issue_desc)?.size || 0;
+                      }
+                    }
+                    return {
+                      ...row,
+                      unique_vins: uv,
+                      reasons_qty: row.quantity,
+                    };
+                  });
+                }
 
                 return (
                   <div key={modelFilter} style={{ backgroundColor: '#FAFBFC', borderRadius: 12, padding: 16, border: '1px solid #E5E7EB', boxShadow: '0 2px 6px rgba(0,0,0,0.02)' }}>
-                    <h3 style={{ margin: '0 0 12px 0', fontSize: 16, fontWeight: 700, color: '#1F2937', borderBottom: '2px solid #2563EB', paddingBottom: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <h3 style={{ margin: '0 0 12px 0', fontSize: 16, fontWeight: 700, color: '#1F2937', borderBottom: '2px solid #2563EB', paddingBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                       <span style={{ background: '#2563EB', color: 'white', borderRadius: 8, padding: '2px 12px', fontSize: 14 }}>{modelFilter}</span>
-                      <span
-                        style={{ fontSize: 14, fontWeight: 800, color: '#2563EB', cursor: 'pointer', textDecoration: 'underline' }}
-                        onClick={() => fetchModelVins(modelFilter, null)}
-                        title="Нажмите, чтобы посмотреть все VIN по модели"
-                      >
-                        {totalCount}
+
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                        {holdsCountMode === 'vins' ? (
+                          <>
+                            <span style={{ fontSize: 11, fontWeight: 600, color: '#6B7280', background: '#EEF2FF', padding: '2px 8px', borderRadius: 6 }} title="Сумма по причинам/ответственным">
+                              Σ причин: {reasonsTotalCount}
+                            </span>
+                            <span
+                              style={{ fontSize: 15, fontWeight: 800, color: '#2563EB', cursor: 'pointer', textDecoration: 'underline' }}
+                              onClick={() => fetchModelVins(modelFilter, null)}
+                              title="Уникальные VIN в активных холдах (нажмите для просмотра списка)"
+                            >
+                              VIN: {allHoldVinsLoading ? '…' : uniqueVinsCount}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span style={{ fontSize: 11, fontWeight: 600, color: '#065F46', background: '#ECFDF5', padding: '2px 8px', borderRadius: 6 }} title="Уникальные VIN в активных холдах">
+                              Уник. VIN: {allHoldVinsLoading ? '…' : uniqueVinsCount}
+                            </span>
+                            <span
+                              style={{ fontSize: 15, fontWeight: 800, color: '#2563EB', cursor: 'pointer', textDecoration: 'underline' }}
+                              onClick={() => fetchModelVins(modelFilter, null)}
+                              title="Нажмите, чтобы посмотреть все VIN по модели"
+                            >
+                              {reasonsTotalCount}
+                            </span>
+                          </>
+                        )}
                       </span>
                     </h3>
+
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                       <thead>
                         <tr style={{ backgroundColor: '#F3F4F6' }}>
                           <th style={{ padding: '6px', textAlign: 'left', borderBottom: '2px solid #D1D5DB', fontWeight: 600 }}>Описание</th>
-                          <th style={{ padding: '6px', textAlign: 'center', borderBottom: '2px solid #D1D5DB', fontWeight: 600 }}>Кол-во</th>
+                          <th style={{ padding: '6px', textAlign: 'center', borderBottom: '2px solid #D1D5DB', fontWeight: 600 }}>
+                            {holdsCountMode === 'vins' ? 'Уник. VIN' : 'Кол-во причин'}
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
-                        {filtered.map((row, idx) => (
-                          <tr
-                            key={idx}
-                            style={{ backgroundColor: idx % 2 === 0 ? '#FFFFFF' : '#F9FAFB', cursor: 'pointer', transition: 'background-color 0.2s' }}
-                            onClick={() => fetchModelVins(modelFilter, row.issue_desc)}
-                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#F3F4F6'}
-                            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = idx % 2 === 0 ? '#FFFFFF' : '#F9FAFB'}
-                            title="Нажмите, чтобы посмотреть VIN"
-                          >
-                            <td style={{ padding: '6px', borderBottom: '1px solid #E5E7EB' }}>{row.issue_desc}</td>
-                            <td style={{ padding: '6px', textAlign: 'center', borderBottom: '1px solid #E5E7EB', fontWeight: 700 }}>{row.quantity}</td>
-                          </tr>
-                        ))}
+                        {rowsToRender.map((row, idx) => {
+                          const mainVal = holdsCountMode === 'vins' ? row.unique_vins : row.reasons_qty;
+                          const secondaryVal = holdsCountMode === 'vins' ? row.reasons_qty : row.unique_vins;
+                          const showSecondary = secondaryVal > 0 && secondaryVal !== mainVal;
+
+                          return (
+                            <tr
+                              key={idx}
+                              style={{ backgroundColor: idx % 2 === 0 ? '#FFFFFF' : '#F9FAFB', cursor: 'pointer', transition: 'background-color 0.2s' }}
+                              onClick={() => fetchModelVins(modelFilter, row.issue_desc)}
+                              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#F3F4F6'}
+                              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = idx % 2 === 0 ? '#FFFFFF' : '#F9FAFB'}
+                              title="Нажмите, чтобы посмотреть VIN"
+                            >
+                              <td style={{ padding: '6px', borderBottom: '1px solid #E5E7EB' }}>{row.issue_desc}</td>
+                              <td style={{ padding: '6px', textAlign: 'center', borderBottom: '1px solid #E5E7EB', fontWeight: 700 }}>
+                                {allHoldVinsLoading && holdsCountMode === 'vins' ? '…' : mainVal}
+                                {showSecondary && (
+                                  <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 500, color: '#6B7280' }}>
+                                    ({holdsCountMode === 'vins' ? `Σ: ${secondaryVal}` : `VIN: ${secondaryVal}`})
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -971,7 +1175,7 @@ export default function HoldsSgpPage() {
             </div>
           </div>
 
-                    {/* НОВЫЙ БЛОК: АНАЛИТИКА СГП */}
+          {/* НОВЫЙ БЛОК: АНАЛИТИКА СГП */}
           <div style={cardStyle}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <h2 style={{ fontSize: 20, fontWeight: 700, color: '#1F2937', margin: 0 }}>📊 Аналитика СГП</h2>
