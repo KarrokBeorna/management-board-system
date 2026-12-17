@@ -315,18 +315,23 @@ const parsePhotoKey = (key) => {
 
 const weekKeyOf = (w) => `CW${String(w.weekNumber).padStart(2, '0')} ${w.year}`;
 
-const compressImage = (file, maxWidth = 900) => new Promise((resolve, reject) => {
+const compressImage = (file, maxWidth = 1920) => new Promise((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = (ev) => {
     const img = new Image();
     img.onload = () => {
+      // Уменьшаем только если фото больше maxWidth (не апскейлим маленькие)
       const scale = Math.min(1, maxWidth / img.width);
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(img.width * scale);
       canvas.height = Math.round(img.height * scale);
       const ctx = canvas.getContext('2d');
+      // Качественная ресемплинг-фильтрация при уменьшении (меньше «мыла» по краям)
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      resolve(canvas.toDataURL('image/jpeg', 0.7));
+      // JPEG q=0.75: заметно чётче, чем 0.7, при этом файл обычно 200–500 КБ
+      resolve(canvas.toDataURL('image/jpeg', 0.75));
     };
     img.onerror = reject;
     img.src = ev.target.result;
@@ -424,7 +429,7 @@ function PhotoLightbox({ url, onClose }) {
         background: 'rgba(15,23,42,0.85)',
         backdropFilter: 'blur(6px)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        zIndex: 5000, padding: 24,
+        zIndex: 5000, padding: 16,
       }}
     >
       <img
@@ -432,10 +437,13 @@ function PhotoLightbox({ url, onClose }) {
         alt="Просмотр"
         onClick={(e) => e.stopPropagation()}
         style={{
-          maxWidth: '95vw', maxHeight: '95vh',
-          borderRadius: 12,
-          boxShadow: '0 25px 50px -12px rgba(0,0,0,0.6)',
+          width: '100%',
+          height: '100%',
           objectFit: 'contain',
+          borderRadius: 12,
+          // drop-shadow следует за реальной формой картинки (по альфа-каналу),
+          // в отличие от box-shadow, который рисовал бы прямоугольник
+          filter: 'drop-shadow(0 25px 50px rgba(0,0,0,0.6))',
         }}
       />
       <button
