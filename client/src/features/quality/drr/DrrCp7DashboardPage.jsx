@@ -479,7 +479,6 @@ export default function DrrCp7DashboardPage() {
         model: defect.model,
         part_name: defect.part_name || '',
         problem_type: defect.problem_type || '',
-        problem_description: defect.problem_description || '',
       });
       const res = await fetch(`${API_BASE}/api/drr-cp7-mpp-vins?${params.toString()}`);
       if (!res.ok) throw new Error('Ошибка загрузки VIN');

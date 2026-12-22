@@ -9,6 +9,8 @@
 // Маршруты: DRR CP7 — основные.
 // Маршруты: DRR CP7 — основные.
 
+// Маршруты: DRR CP7 — основные.
+
 const { app } = require('../../app');
 const { mesPool, pool } = require('../../db');
 
@@ -52,25 +54,19 @@ function buildCp7ExcludedPartSql(column = 'PART_NAME') {
 //            RECHECK_POST_NAME = 'CP7 Gate'            → OK
 //            иначе (в т.ч. NULL)                       → NOK
 function isDefectNokCp7(defectRow, cp72Ms) {
-  // 1. Закрыт — OK
   if ((defectRow.STATUS || '').toUpperCase() === 'CLOSED') return false;
 
-  // 2. Не закрыт — смотрим на время ремонта в линии
   const repairTimes = [defectRow.REPAIR_TIME, defectRow.REPAIR_TIME1]
     .filter(t => t != null && t !== '')
     .map(t => new Date(t).getTime())
     .filter(t => !Number.isNaN(t));
 
-  // 2a. Времени ремонта нет — NOK
   if (repairTimes.length === 0) return true;
 
-  // 2b. Ремонт позже CP72 + 17 — NOK
   const threshold = cp72Ms + CP7_GRACE_MS;
   const earliestRepairMs = Math.min(...repairTimes);
   if (earliestRepairMs > threshold) return true;
 
-  // 2c. Ремонт в пределах грейса — последняя линия обороны:
-  //     нужно подтверждение на CP7 Gate. Нет подтверждения — NOK.
   const recheckPost = (defectRow.RECHECK_POST_NAME || '').trim();
   if (recheckPost === CP7_CONFIRM_POST) return false;
 
@@ -105,7 +101,6 @@ async function getCp72TimesMap(startTime, endTime) {
 }
 
 // Списки постов — единые для live, history, snapshots.
-// ВАЖНО: REPAIR / REPAIR_Final сюда НЕ входят (синхронизировано с live).
 const CP7_POST_LISTS = {
   all: ['CP7', 'CP7 Audit', 'CP7 Gate', 'CP7-gate', 'EXT1', 'PIP1', 'PIP2', 'PIP4', 'PIP5', 'PIP6', 'PIP8', 'PIP9'],
   cp7: ['CP7', 'CP7 Audit', 'CP7 Gate', 'CP7-gate', 'EXT1', 'PIP9'],
@@ -147,7 +142,7 @@ async function computeDrrCp7ForRange({ filter = 'all', startTime, endTime }) {
 
     const cp72Ms = new Date(cp72TimeStr).getTime();
     const defectTimeMs = new Date(row.CREATION_TIME).getTime();
-    if (defectTimeMs > cp72Ms + CP7_GRACE_MS) return;  // дефект не про этот проход
+    if (defectTimeMs > cp72Ms + CP7_GRACE_MS) return;
 
     if (isDefectNokCp7(row, cp72Ms)) {
       vinHasNok.set(row.VIN, true);
@@ -243,7 +238,6 @@ app.get('/api/drr-cp7-top-defects', async (req, res) => {
     const vins = cp72Rows.map(r => r.VIN);
     const placeholders = vins.map(() => '?').join(',');
 
-    // ДОБАВЛЕН d.RECHECK_POST_NAME
     const [defectRows] = await pool.query(`
       SELECT
         d.VIN,
@@ -277,6 +271,9 @@ app.get('/api/drr-cp7-top-defects', async (req, res) => {
       }
     });
 
+    // Группировка по mpp (3 поля: MODEL + PART_NAME + PROBLEM_TYPE) — БЕЗ изменений,
+    // как просил пользователь. Модалка /mpp-vins теперь тоже фильтрует по 3 полям
+    // (см. ниже) — числа в таблице и в модалке совпадают.
     const defectGroupMap = new Map();
     nokDefects.forEach(row => {
       const mpp = buildCp7MppString(row);
@@ -321,7 +318,6 @@ app.get('/api/drr-cp7-vins', async (req, res) => {
     const vins = cp72Rows.map(r => r.VIN);
     const placeholders = vins.map(() => '?').join(',');
 
-    // ДОБАВЛЕН d.RECHECK_POST_NAME
     const [defectRows] = await pool.query(`
       SELECT d.VIN, d.STATUS, d.CREATION_TIME,
              d.REPAIR_TIME, d.REPAIR_TIME1,
@@ -371,7 +367,10 @@ app.get('/api/drr-cp7-vins', async (req, res) => {
 
 app.get('/api/drr-cp7-mpp-vins', async (req, res) => {
   try {
-    const { filter = 'all', startTime, endTime, model, part_name, problem_type, problem_description } = req.query;
+    // ИЗМЕНЕНО: problem_description убран из фильтра.
+    // Теперь фильтр — 3 поля (model + part_name + problem_type), как ключ
+    // группировки в /top-defects. Число строк в модалке = defectCount в таблице.
+    const { filter = 'all', startTime, endTime, model, part_name, problem_type } = req.query;
 
     if (!startTime || !endTime || !model) {
       return res.status(400).json({ error: 'startTime, endTime, model обязательны' });
@@ -386,7 +385,8 @@ app.get('/api/drr-cp7-mpp-vins', async (req, res) => {
     const vins = cp72Rows.map(r => r.VIN);
     const placeholders = vins.map(() => '?').join(',');
 
-    // ДОБАВЛЕН d.RECHECK_POST_NAME
+    // ИЗМЕНЕНО: убрано условие по PROBLEM_DESCRIPTION. Description остаётся в SELECT
+    // (для отладки / возможного отображения), но не участвует в фильтрации.
     const [defectRows] = await pool.query(`
       SELECT
         d.VIN, wo.MODEL,
@@ -403,9 +403,8 @@ app.get('/api/drr-cp7-mpp-vins', async (req, res) => {
         AND wo.MODEL = ?
         AND TRIM(COALESCE(d.PART_NAME, '')) = ?
         AND TRIM(COALESCE(d.PROBLEM_TYPE, '')) = ?
-        AND TRIM(COALESCE(d.PROBLEM_DESCRIPTION, '')) = ?
         ${buildCp7ExcludedPartSql('d.PART_NAME')}
-    `, [...vins, model, (part_name || '').trim(), (problem_type || '').trim(), (problem_description || '').trim()]);
+    `, [...vins, model, (part_name || '').trim(), (problem_type || '').trim()]);
 
     const resultList = [];
 
@@ -435,6 +434,7 @@ app.get('/api/drr-cp7-mpp-vins', async (req, res) => {
         post_name: row.post_name || '—',
         repair_post_name: row.repair_post_name || '—',
         recheck_post_name: row.RECHECK_POST_NAME || '—',
+        problem_description: row.PROBLEM_DESCRIPTION || '—',  // для отладки / возможного показа
       });
     });
 
