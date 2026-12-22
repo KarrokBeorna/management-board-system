@@ -1,5 +1,13 @@
+// Определить NOK дефекта.
+// 1. CLOSED                                 → OK
+// 2. не CLOSED, есть REPAIR_TIME/REPAIR_TIME1:
+//    2a. времени нет                        → NOK
+//    2b. самое раннее > CP72 + 17 мин       → NOK
+//    2c. <= CP72 + 17 мин:
+//        RECHECK_POST_NAME = 'CP7 Gate'      → OK
+//        иначе                                → NOK
 // Маршруты: DRR CP7 — основные.
-// Код перенесён из server.js без изменений.
+// Маршруты: DRR CP7 — основные.
 
 const { app } = require('../../app');
 const { mesPool, pool } = require('../../db');
@@ -8,12 +16,15 @@ const { mesPool, pool } = require('../../db');
 /* ================== DRR CP7 — ОСНОВНЫЕ ЭНДПОИНТЫ ====================== */
 /* ====================================================================== */
 
-// Хелпер: определить NOK дефекта.
-// Смотрим только на REPAIR_TIME / REPAIR_TIME1 (самое раннее).
-// - есть время: NOK, если время > CP72 + 20 мин; иначе OK
-// - нет времени: NOK, если статус != closed; иначе OK
-// LAST_MODIFIED_TIME НЕ используем.
-const CP7_GRACE_MS = 20 * 60 * 1000;
+// Грейс CP72: сколько времени после прохождения CP72 даётся на устранение дефекта.
+// Единая константа для всех расчётов (live + history + snapshots). Явно в коде.
+const CP7_GRACE_MS = 17 * 60 * 1000;
+
+// Станция подтверждения = "последняя линия обороны".
+// CP7 Gate — последний пост перед CP72. Если дефект не закрыт, но отремонтирован
+// в пределах грейса (REPAIR_TIME <= CP72 + 17) и подтверждён на CP7 Gate — OK.
+// Если подтверждения на CP7 Gate нет — NOK.
+const CP7_CONFIRM_POST = 'CP7 Gate';
 
 /* ====================================================================== */
 /* CP7: список PART_NAME, которые исключаются из всех расчётов             */
@@ -23,11 +34,6 @@ const CP7_EXCLUDED_PART_PATTERNS = [
   'Штрих-код BZD',
 ];
 
-// Возвращает SQL-фрагмент вида:
-//   AND (d.PART_NAME IS NULL OR (d.PART_NAME NOT LIKE '%Штрих-код BZD%'))
-// или пустую строку, если список паттернов пуст.
-// Примечание: IS NULL нужен, иначе NULL NOT LIKE '...' в WHERE = false,
-// и дефекты с пустым PART_NAME выпадут из выборки.
 function buildCp7ExcludedPartSql(column = 'PART_NAME') {
   if (!CP7_EXCLUDED_PART_PATTERNS.length) return '';
   const conds = CP7_EXCLUDED_PART_PATTERNS
@@ -36,21 +42,39 @@ function buildCp7ExcludedPartSql(column = 'PART_NAME') {
   return `AND (${column} IS NULL OR (${conds}))`;
 }
 
+// Определить NOK дефекта.
+// Логика (приоритет сверху вниз):
+//   1. STATUS = 'CLOSED'                                → OK
+//   2. не CLOSED, смотрим REPAIR_TIME / REPAIR_TIME1:
+//        2a. времени ремонта нет                       → NOK
+//        2b. самое раннее > CP72 + 17 мин              → NOK
+//        2c. самое раннее <= CP72 + 17 мин:
+//            RECHECK_POST_NAME = 'CP7 Gate'            → OK
+//            иначе (в т.ч. NULL)                       → NOK
 function isDefectNokCp7(defectRow, cp72Ms) {
+  // 1. Закрыт — OK
+  if ((defectRow.STATUS || '').toUpperCase() === 'CLOSED') return false;
+
+  // 2. Не закрыт — смотрим на время ремонта в линии
   const repairTimes = [defectRow.REPAIR_TIME, defectRow.REPAIR_TIME1]
     .filter(t => t != null && t !== '')
     .map(t => new Date(t).getTime())
     .filter(t => !Number.isNaN(t));
 
+  // 2a. Времени ремонта нет — NOK
+  if (repairTimes.length === 0) return true;
+
+  // 2b. Ремонт позже CP72 + 17 — NOK
   const threshold = cp72Ms + CP7_GRACE_MS;
+  const earliestRepairMs = Math.min(...repairTimes);
+  if (earliestRepairMs > threshold) return true;
 
-  if (repairTimes.length > 0) {
-    const earliestRepairMs = Math.min(...repairTimes);
-    return earliestRepairMs > threshold;
-  }
+  // 2c. Ремонт в пределах грейса — последняя линия обороны:
+  //     нужно подтверждение на CP7 Gate. Нет подтверждения — NOK.
+  const recheckPost = (defectRow.RECHECK_POST_NAME || '').trim();
+  if (recheckPost === CP7_CONFIRM_POST) return false;
 
-  const isClosed = defectRow.STATUS && defectRow.STATUS.toLowerCase() === 'closed';
-  return !isClosed;
+  return true;
 }
 
 function buildCp7MppString(row) {
@@ -80,6 +104,90 @@ async function getCp72TimesMap(startTime, endTime) {
   return { rows, map };
 }
 
+// Списки постов — единые для live, history, snapshots.
+// ВАЖНО: REPAIR / REPAIR_Final сюда НЕ входят (синхронизировано с live).
+const CP7_POST_LISTS = {
+  all: ['CP7', 'CP7 Audit', 'CP7 Gate', 'CP7-gate', 'EXT1', 'PIP1', 'PIP2', 'PIP4', 'PIP5', 'PIP6', 'PIP8', 'PIP9'],
+  cp7: ['CP7', 'CP7 Audit', 'CP7 Gate', 'CP7-gate', 'EXT1', 'PIP9'],
+  pip: ['EXT1', 'PIP1', 'PIP2', 'PIP4', 'PIP5', 'PIP6', 'PIP8', 'PIP9'],
+};
+
+// =========================================================================
+// ОБЩИЙ расчёт DRR за период. Используется в /dashboard, /history, /snapshots.
+// Возвращает { totalVins, closedVins, drrPercent, models }.
+// =========================================================================
+async function computeDrrCp7ForRange({ filter = 'all', startTime, endTime }) {
+  const postList = CP7_POST_LISTS[filter] || CP7_POST_LISTS.all;
+  const postListStr = postList.map(p => `'${p}'`).join(',');
+
+  const { rows: cp72Rows, map: cp72TimeMap } = await getCp72TimesMap(startTime, endTime);
+  const totalVins = cp72Rows.length;
+  if (totalVins === 0) {
+    return { totalVins: 0, closedVins: 0, drrPercent: 0, models: {} };
+  }
+
+  const vins = cp72Rows.map(r => r.VIN);
+  const placeholders = vins.map(() => '?').join(',');
+
+  const [defectRows] = await pool.query(`
+    SELECT
+      d.VIN, d.STATUS, d.CREATION_TIME,
+      d.REPAIR_TIME, d.REPAIR_TIME1,
+      d.RECHECK_POST_NAME
+    FROM at_qm_defect_info d
+    WHERE d.VIN IN (${placeholders})
+      AND d.POST_NAME IN (${postListStr})
+      ${buildCp7ExcludedPartSql('d.PART_NAME')}
+  `, vins);
+
+  const vinHasNok = new Map();
+  defectRows.forEach(row => {
+    const cp72TimeStr = cp72TimeMap.get(row.VIN);
+    if (!cp72TimeStr) return;
+
+    const cp72Ms = new Date(cp72TimeStr).getTime();
+    const defectTimeMs = new Date(row.CREATION_TIME).getTime();
+    if (defectTimeMs > cp72Ms + CP7_GRACE_MS) return;  // дефект не про этот проход
+
+    if (isDefectNokCp7(row, cp72Ms)) {
+      vinHasNok.set(row.VIN, true);
+    }
+  });
+
+  const [modelRows] = await pool.query(
+    `SELECT VIN, MODEL FROM work_order WHERE VIN IN (${placeholders})`,
+    vins
+  );
+  const modelMap = new Map(modelRows.map(r => [r.VIN, r.MODEL]));
+
+  const models = {};
+  let closedVins = 0;
+
+  cp72Rows.forEach(row => {
+    const hasNok = !!vinHasNok.get(row.VIN);
+    if (!hasNok) closedVins += 1;
+
+    const model = modelMap.get(row.VIN) || '-';
+    if (!models[model]) models[model] = { totalVins: 0, closedVins: 0 };
+    models[model].totalVins += 1;
+    if (!hasNok) models[model].closedVins += 1;
+  });
+
+  Object.keys(models).forEach(model => {
+    const m = models[model];
+    m.drr = m.totalVins > 0 ? Math.round((m.closedVins / m.totalVins) * 1000) / 10 : 0;
+  });
+
+  const drrPercent = totalVins > 0 ? (closedVins / totalVins) * 100 : 0;
+
+  return {
+    totalVins,
+    closedVins,
+    drrPercent: Math.round(drrPercent * 10) / 10,
+    models,
+  };
+}
+
 app.get('/api/drr-cp7-dashboard', async (req, res) => {
   try {
     const { filter = 'all', startTime, endTime } = req.query;
@@ -97,62 +205,11 @@ app.get('/api/drr-cp7-dashboard', async (req, res) => {
       rangeEnd = `${y}-${m}-${d} 23:59:59`;
     }
 
-    const postLists = {
-      all: ['CP7', 'CP7 Audit', 'CP7 Gate', 'CP7-gate', 'EXT1', 'PIP1', 'PIP2', 'PIP4', 'PIP5', 'PIP6', 'PIP8', 'PIP9'],
-      cp7: ['CP7', 'CP7 Audit', 'CP7 Gate', 'CP7-gate', 'EXT1', 'PIP9'],
-      pip: ['EXT1', 'PIP1', 'PIP2', 'PIP4', 'PIP5', 'PIP6', 'PIP8', 'PIP9']
-    };
-    const postList = postLists[filter] || postLists.all;
-    const postListStr = postList.map(p => `'${p}'`).join(',');
-
-    // CP72 — из MES
-    const { rows: cp72Rows, map: cp72TimeMap } = await getCp72TimesMap(rangeStart, rangeEnd);
-
-    const totalVins = cp72Rows.length;
-    if (totalVins === 0) {
-      return res.json({ totalVins: 0, closedVins: 0, drrPercent: 0 });
-    }
-
-    const vins = cp72Rows.map(r => r.VIN);
-    const placeholders = vins.map(() => '?').join(',');
-
-    // Дефекты — из IOT. Исключаем «Штрих-код BZD».
-    const [defectRows] = await pool.query(`
-      SELECT
-        d.VIN, d.STATUS, d.CREATION_TIME,
-        d.REPAIR_TIME, d.REPAIR_TIME1
-      FROM at_qm_defect_info d
-      WHERE d.VIN IN (${placeholders})
-        AND d.POST_NAME IN (${postListStr})
-        ${buildCp7ExcludedPartSql('d.PART_NAME')}
-    `, vins);
-
-    const vinHasNok = new Map();
-
-    defectRows.forEach(row => {
-      const cp72TimeStr = cp72TimeMap.get(row.VIN);
-      if (!cp72TimeStr) return;
-
-      const cp72Ms = new Date(cp72TimeStr).getTime();
-      const defectTimeMs = new Date(row.CREATION_TIME).getTime();
-      if (defectTimeMs > cp72Ms + CP7_GRACE_MS) return;
-
-      if (isDefectNokCp7(row, cp72Ms)) {
-        vinHasNok.set(row.VIN, true);
-      }
-    });
-
-    let closedVins = 0;
-    cp72Rows.forEach(row => {
-      if (!vinHasNok.get(row.VIN)) closedVins += 1;
-    });
-
-    const drrPercent = totalVins > 0 ? (closedVins / totalVins) * 100 : 0;
-
+    const result = await computeDrrCp7ForRange({ filter, startTime: rangeStart, endTime: rangeEnd });
     res.json({
-      totalVins,
-      closedVins,
-      drrPercent: Math.round(drrPercent * 10) / 10,
+      totalVins: result.totalVins,
+      closedVins: result.closedVins,
+      drrPercent: result.drrPercent,
     });
   } catch (err) {
     console.error('Ошибка DRR CP7 Dashboard:', err.message);
@@ -177,12 +234,7 @@ app.get('/api/drr-cp7-top-defects', async (req, res) => {
       rangeEnd = `${y}-${m}-${d} 23:59:59`;
     }
 
-    const postLists = {
-      all: ['CP7', 'CP7 Audit', 'CP7 Gate', 'CP7-gate', 'EXT1', 'PIP1', 'PIP2', 'PIP4', 'PIP5', 'PIP6', 'PIP8', 'PIP9'],
-      cp7: ['CP7', 'CP7 Audit', 'CP7 Gate', 'CP7-gate', 'EXT1', 'PIP9'],
-      pip: ['EXT1', 'PIP1', 'PIP2', 'PIP4', 'PIP5', 'PIP6', 'PIP8', 'PIP9']
-    };
-    const postList = postLists[filter] || postLists.all;
+    const postList = CP7_POST_LISTS[filter] || CP7_POST_LISTS.all;
     const postListStr = postList.map(p => `'${p}'`).join(',');
 
     const { rows: cp72Rows, map: cp72TimeMap } = await getCp72TimesMap(rangeStart, rangeEnd);
@@ -191,7 +243,7 @@ app.get('/api/drr-cp7-top-defects', async (req, res) => {
     const vins = cp72Rows.map(r => r.VIN);
     const placeholders = vins.map(() => '?').join(',');
 
-    // ДОБАВЛЕН d.PROBLEM_DESCRIPTION
+    // ДОБАВЛЕН d.RECHECK_POST_NAME
     const [defectRows] = await pool.query(`
       SELECT
         d.VIN,
@@ -203,7 +255,8 @@ app.get('/api/drr-cp7-top-defects', async (req, res) => {
         d.STATUS,
         d.CREATION_TIME,
         d.REPAIR_TIME,
-        d.REPAIR_TIME1
+        d.REPAIR_TIME1,
+        d.RECHECK_POST_NAME
       FROM at_qm_defect_info d
       LEFT JOIN work_order wo ON wo.VIN = d.VIN
       WHERE d.POST_NAME IN (${postListStr})
@@ -226,15 +279,15 @@ app.get('/api/drr-cp7-top-defects', async (req, res) => {
 
     const defectGroupMap = new Map();
     nokDefects.forEach(row => {
-      const mpp = buildCp7MppString(row); // ИСПОЛЬЗУЕМ ХЕЛПЕР
-      
+      const mpp = buildCp7MppString(row);
+
       if (!defectGroupMap.has(mpp)) {
         defectGroupMap.set(mpp, {
           mpp,
           model: row.MODEL || '',
           part_name: (row.PART_NAME || '').trim(),
           problem_type: (row.PROBLEM_TYPE || '').trim(),
-          problem_description: (row.PROBLEM_DESCRIPTION || '').trim(), // ДОБАВЛЕНО
+          problem_description: (row.PROBLEM_DESCRIPTION || '').trim(),
           grade: row.PROBLEM_GRADE || '-',
           defectCount: 0,
         });
@@ -243,15 +296,6 @@ app.get('/api/drr-cp7-top-defects', async (req, res) => {
     });
 
     const topDefects = Array.from(defectGroupMap.values())
-      .map(d => ({
-        mpp: d.mpp,
-        model: d.model,
-        part_name: d.part_name,
-        problem_type: d.problem_type,
-        problem_description: d.problem_description, // ДОБАВЛЕНО
-        grade: d.grade,
-        defectCount: d.defectCount,
-      }))
       .sort((a, b) => b.defectCount - a.defectCount);
 
     res.json(topDefects);
@@ -268,12 +312,7 @@ app.get('/api/drr-cp7-vins', async (req, res) => {
       return res.status(400).json({ error: 'startTime, endTime и status обязательны' });
     }
 
-    const postLists = {
-      all: ['CP7', 'CP7 Audit', 'CP7 Gate', 'CP7-gate', 'EXT1', 'PIP1', 'PIP2', 'PIP4', 'PIP5', 'PIP6', 'PIP8', 'PIP9'],
-      cp7: ['CP7', 'CP7 Audit', 'CP7 Gate', 'CP7-gate', 'EXT1', 'PIP9'],
-      pip: ['EXT1', 'PIP1', 'PIP2', 'PIP4', 'PIP5', 'PIP6', 'PIP8', 'PIP9']
-    };
-    const postList = postLists[filter] || postLists.all;
+    const postList = CP7_POST_LISTS[filter] || CP7_POST_LISTS.all;
     const postListStr = postList.map(p => `'${p}'`).join(',');
 
     const { rows: cp72Rows, map: cp72TimeMap } = await getCp72TimesMap(startTime, endTime);
@@ -282,10 +321,11 @@ app.get('/api/drr-cp7-vins', async (req, res) => {
     const vins = cp72Rows.map(r => r.VIN);
     const placeholders = vins.map(() => '?').join(',');
 
-    // Исключаем «Штрих-код BZD».
+    // ДОБАВЛЕН d.RECHECK_POST_NAME
     const [defectRows] = await pool.query(`
       SELECT d.VIN, d.STATUS, d.CREATION_TIME,
-             d.REPAIR_TIME, d.REPAIR_TIME1
+             d.REPAIR_TIME, d.REPAIR_TIME1,
+             d.RECHECK_POST_NAME
       FROM at_qm_defect_info d
       WHERE d.VIN IN (${placeholders})
         AND d.POST_NAME IN (${postListStr})
@@ -293,7 +333,6 @@ app.get('/api/drr-cp7-vins', async (req, res) => {
     `, vins);
 
     const nokSet = new Set();
-
     defectRows.forEach(row => {
       const cp72TimeStr = cp72TimeMap.get(row.VIN);
       if (!cp72TimeStr) return;
@@ -330,24 +369,15 @@ app.get('/api/drr-cp7-vins', async (req, res) => {
   }
 });
 
-/* ====================================================================== */
-/* ЭНДПОИНТ: VIN'ы по конкретному MPP                                     */
-/* ====================================================================== */
 app.get('/api/drr-cp7-mpp-vins', async (req, res) => {
   try {
-    // ДОБАВЛЕН problem_description
     const { filter = 'all', startTime, endTime, model, part_name, problem_type, problem_description } = req.query;
 
     if (!startTime || !endTime || !model) {
       return res.status(400).json({ error: 'startTime, endTime, model обязательны' });
     }
 
-    const postLists = {
-      all: ['CP7', 'CP7 Audit', 'CP7 Gate', 'CP7-gate', 'EXT1', 'PIP1', 'PIP2', 'PIP4', 'PIP5', 'PIP6', 'PIP8', 'PIP9'],
-      cp7: ['CP7', 'CP7 Audit', 'CP7 Gate', 'CP7-gate', 'EXT1', 'PIP9'],
-      pip: ['EXT1', 'PIP1', 'PIP2', 'PIP4', 'PIP5', 'PIP6', 'PIP8', 'PIP9']
-    };
-    const postList = postLists[filter] || postLists.all;
+    const postList = CP7_POST_LISTS[filter] || CP7_POST_LISTS.all;
     const postListStr = postList.map(p => `'${p}'`).join(',');
 
     const { rows: cp72Rows, map: cp72TimeMap } = await getCp72TimesMap(startTime, endTime);
@@ -356,13 +386,14 @@ app.get('/api/drr-cp7-mpp-vins', async (req, res) => {
     const vins = cp72Rows.map(r => r.VIN);
     const placeholders = vins.map(() => '?').join(',');
 
-    // ДОБАВЛЕН d.PROBLEM_DESCRIPTION и COALESCE/TRIM
+    // ДОБАВЛЕН d.RECHECK_POST_NAME
     const [defectRows] = await pool.query(`
       SELECT
         d.VIN, wo.MODEL,
         d.PART_NAME, d.PROBLEM_TYPE, d.PROBLEM_DESCRIPTION, d.PROBLEM_GRADE,
         d.STATUS, d.CREATION_TIME,
         d.REPAIR_TIME, d.REPAIR_TIME1,
+        d.RECHECK_POST_NAME,
         d.POST_NAME AS post_name,
         d.REPAIR_POST_NAME AS repair_post_name
       FROM at_qm_defect_info d
@@ -403,6 +434,7 @@ app.get('/api/drr-cp7-mpp-vins', async (req, res) => {
         cp72_time: cp72TimeMap.get(row.VIN),
         post_name: row.post_name || '—',
         repair_post_name: row.repair_post_name || '—',
+        recheck_post_name: row.RECHECK_POST_NAME || '—',
       });
     });
 
@@ -415,10 +447,13 @@ app.get('/api/drr-cp7-mpp-vins', async (req, res) => {
   }
 });
 
-module.exports = { 
-  buildCp7ExcludedPartSql, 
-  CP7_GRACE_MS, 
-  getCp72TimesMap, 
+module.exports = {
+  buildCp7ExcludedPartSql,
+  CP7_GRACE_MS,
+  CP7_CONFIRM_POST,
+  CP7_POST_LISTS,
+  getCp72TimesMap,
   isDefectNokCp7,
-  buildCp7MppString
+  buildCp7MppString,
+  computeDrrCp7ForRange,
 };

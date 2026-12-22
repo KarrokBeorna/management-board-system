@@ -1,5 +1,4 @@
 // DRR CP7 — снимки смен (фоновое сохранение и маршруты).
-// Код перенесён из server.js без изменений.
 
 const { getCompletedDayDate, getLastCompletedShiftCp7, getShiftLetterForSnapshot, getShiftRangeCp7 } = require('../../lib/shifts');
 const { getWeekNumberForDate } = require('../../lib/shared');
@@ -8,20 +7,18 @@ const { notesPool, pool } = require('../../db');
 const {
   buildCp7ExcludedPartSql,
   CP7_GRACE_MS,
+  CP7_POST_LISTS,
   getCp72TimesMap,
   isDefectNokCp7,
-  buildCp7MppString, // <-- ДОБАВЛЕНО
+  buildCp7MppString,
 } = require('./cp7');
 
 /* ====================================================================== */
 /* ================== DRR CP7 — СНИМКИ СМЕН ============================= */
 /* ====================================================================== */
 
-const CP7_SNAPSHOT_POST_LISTS = {
-  all: ['CP7', 'CP7 Audit', 'CP7 Gate', 'CP7-gate', 'EXT1', 'PIP1', 'PIP2', 'PIP4', 'PIP5', 'PIP6', 'PIP8', 'PIP9'],
-  cp7: ['CP7', 'CP7 Audit', 'CP7 Gate', 'CP7-gate', 'EXT1', 'PIP9'],
-  pip: ['EXT1', 'PIP1', 'PIP2', 'PIP4', 'PIP5', 'PIP6', 'PIP8', 'PIP9'],
-};
+// Список постов берём из cp7.js — единый для live, history, snapshots.
+const CP7_SNAPSHOT_POST_LISTS = CP7_POST_LISTS;
 
 async function saveDrrCp7Snapshot(shiftDate, shift, filterName) {
   try {
@@ -48,11 +45,12 @@ async function saveDrrCp7Snapshot(shiftDate, shift, filterName) {
       const ph = vins.map(() => '?').join(',');
 
       // Исключаем «Штрих-код BZD».
-      // ДОБАВЛЕНО: d.PROBLEM_DESCRIPTION
+      // ДОБАВЛЕНО: d.RECHECK_POST_NAME (без него isDefectNokCp7 не увидит CP7 Gate)
       const [defectRows] = await pool.query(`
         SELECT
           d.VIN, d.STATUS, d.CREATION_TIME,
           d.REPAIR_TIME, d.REPAIR_TIME1,
+          d.RECHECK_POST_NAME,
           wo.MODEL, d.PART_NAME, d.PROBLEM_TYPE, d.PROBLEM_DESCRIPTION, d.PROBLEM_GRADE
         FROM at_qm_defect_info d
         LEFT JOIN work_order wo ON wo.VIN = d.VIN
@@ -74,17 +72,17 @@ async function saveDrrCp7Snapshot(shiftDate, shift, filterName) {
         if (isDefectNokCp7(d, cp72Ms)) {
           vinHasNok.set(d.VIN, true);
 
-          // ИСПРАВЛЕНО: используем хелпер buildCp7MppString
+          // Группировка: mpp + grade (как было исторически в snapshots — не меняем)
           const mpp = buildCp7MppString(d);
           const key = `${mpp}|${d.PROBLEM_GRADE || '-'}`;
-          
+
           if (!defectGroupMap.has(key)) {
             defectGroupMap.set(key, {
               mpp,
               model: d.MODEL || '',
               part_name: (d.PART_NAME || '').trim(),
               problem_type: (d.PROBLEM_TYPE || '').trim(),
-              problem_description: (d.PROBLEM_DESCRIPTION || '').trim(), // <-- ДОБАВЛЕНО
+              problem_description: (d.PROBLEM_DESCRIPTION || '').trim(),
               grade: d.PROBLEM_GRADE || '-',
               defectCount: 0,
             });
