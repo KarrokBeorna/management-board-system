@@ -70,6 +70,8 @@ require('./src/routes/alignment');
 require('./src/routes/drr/cpfinal-late-repair');
 require('./src/routes/workshop');
 require('./src/routes/balance');
+require('./src/routes/engine-status');
+
 require('./src/routes/idms-analytics');
 require('./src/routes/idms-workspace');
 require('./src/routes/butterfly-report');

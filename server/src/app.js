@@ -12,6 +12,7 @@ app.use(cors({
   origin: 'http://localhost:30000',
   credentials: true
 }));
+require('./services/agm-cpa/bridge')(app);
 // Workspace routes share the authenticated request body.
 app.use('/ncode-api', (req, res, next) => require('./middleware/workspace-access').authorized(req)
   ? next() : res.status(401).json({detail:'Введите пароль сервиса MBS'}),

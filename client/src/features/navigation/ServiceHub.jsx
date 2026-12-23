@@ -17,7 +17,7 @@ const services = [
   },
   { name: 'MBS KANBAN', path: '/kanban', icon: 'kanban', description: 'Доски команды, этапы работ и задачи.' },
   { name: 'MBS SEARCH', path: '/search-engine', icon: 'search', description: 'Поиск по значениям в производственных базах.' },
-  { name: 'MBS CPA', path: '/cpa', icon: 'cpa', description: 'В разработке' },
+  { name: 'MBS CPA', path: '/cpa', icon: 'cpa', description: 'Аудиты автомобилей, контрольные планы и листы реагирования.' },
 ];
 
 export function ServiceHub() {
@@ -38,7 +38,7 @@ export function ServiceHub() {
             <h2>{s.name}</h2>
             <p>{s.description}</p>
             {s.description !== 'В разработке' && <span className="mbs-open">
-              {['/idms', '/kanban', '/search-engine'].includes(s.path) ? 'Вход по паролю' : 'Открыть'} <b aria-hidden="true">→</b>
+              {['/idms', '/kanban', '/search-engine', '/cpa'].includes(s.path) ? 'Вход по паролю' : 'Открыть'} <b aria-hidden="true">→</b>
             </span>}
           </a>
         ))}

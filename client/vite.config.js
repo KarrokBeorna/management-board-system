@@ -1,3 +1,4 @@
+import serveCpa from './cpa-static.cjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,7 +78,7 @@ function ncodeStatic() {
 }
 
 export default defineConfig({
-  plugins: [react(), ncodeStatic()],
+  plugins: [react(), ncodeStatic(), {name:'mbs-cpa', configureServer(server) { server.middlewares.use((req,res,next)=>{ if (!serveCpa(req,res)) next(); }); }}],
   server: {
     host: '0.0.0.0',
     port: 30000,

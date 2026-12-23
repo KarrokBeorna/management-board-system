@@ -11,6 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
+const serveCpa = require('./cpa-static.cjs');
 const PORT = 30000;
 const API = new URL('http://127.0.0.1:40000');
 const DIST = path.join(__dirname, 'dist');
@@ -82,6 +83,7 @@ function proxyNcodeApi(req, res) {
 function proxyApi(req, res) {
   const remote = req.socket.remoteAddress || '';
   const headers = { ...req.headers, host: API.host };
+  if (req.url.startsWith('/api/agm-cpa/')) headers['x-forwarded-host'] = req.headers.host;
   // Сервер ограничивает попытки ввода пароля по компьютеру — передаём его адрес.
   headers['x-forwarded-for'] = req.headers['x-forwarded-for'] ? `${req.headers['x-forwarded-for']},${remote}` : remote;
   const upstream = http.request({ hostname: API.hostname, port: API.port || 80, method: req.method, path: req.url, headers }, (up) => {
@@ -99,6 +101,7 @@ function proxyApi(req, res) {
 
 const server = http.createServer((req, res) => {
   try {
+    if (serveCpa(req,res)) return;
     if (req.url.startsWith('/ncode-api/') || req.url === '/ncode-api') return proxyNcodeApi(req, res);
     if (req.url.startsWith('/api/') || req.url === '/api') return proxyApi(req, res);
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }

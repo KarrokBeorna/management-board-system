@@ -112,6 +112,7 @@ export default function Layout() {
     location.pathname === '/daily-dashboard' ||
     location.pathname === '/drr-electronics-dashboard' ||
     location.pathname === '/balance' ||
+    location.pathname === '/engine-status' ||
     
 
     location.pathname === '/workshop-update' ||

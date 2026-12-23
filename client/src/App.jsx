@@ -5,7 +5,7 @@ import Layout from './features/navigation/Layout';
 import PageErrorBoundary from './components/PageErrorBoundary';
 
 // Страницы загружаются, только когда их открывают (главная — сразу).
-import { ServiceHub, DevelopmentPage } from './features/navigation/ServiceHub';
+import { ServiceHub } from './features/navigation/ServiceHub';
 import HomePage from './features/navigation/HomePage';
 const ButterflyReportPage = lazy(() => import('./features/quality/butterfly/ButterflyReportPage'));
 const ECToolReportPage = lazy(() => import('./features/quality/ECToolReportPage'));
@@ -53,6 +53,7 @@ const VoltageSpcPage = lazy(() => import('./features/quality/VoltageSpcPage'));
 const DrrCp7TupDashboardPage = lazy(() => import('./features/quality/drr/DrrCp7TupDashboardPage'));
 const RepelecReportPage = lazy(() => import('./features/quality/RepelecReportPage'));
 const DrrElectronicsDashboardPage = lazy(() => import('./features/quality/drr/DrrElectronicsDashboardPage'));
+const EngineStatusDashboardPage = lazy(() => import('./features/quality/EngineStatusDashboardPage'));
 
 
 const InspectionPage = lazy(() => import('./features/quality/InspectionPage'));
@@ -75,7 +76,7 @@ export default function App() {
         <Route path="/services" element={<ServiceHub />} />
         <Route path="/kanban/*" element={<WorkspaceGate title="MBS"><NcodeRedirect to="/ncode/kanban" /></WorkspaceGate>} />
         <Route path="/search-engine" element={<WorkspaceGate title="MBS"><NcodeRedirect to="/ncode/search" /></WorkspaceGate>} />
-        <Route path="/cpa" element={<DevelopmentPage name="MBS CPA" />} />
+        <Route path="/cpa" element={<NcodeRedirect to="/cpa/index.html" />} />
         <Route path="/home-new" element={<Navigate to="/" replace />} /> {/* старый адрес предпросмотра */}
         <Route path="/butterfly-report" element={
           <PageErrorBoundary fallback={<section role="alert"><h2>Butterfly Quality Report временно недоступен</h2><Link to="/">На главную MBS</Link></section>}>
@@ -130,7 +131,7 @@ export default function App() {
         <Route path="/drr-cp7-tup" element={<DrrCp7TupDashboardPage />} />
         <Route path="/repelec-report" element={<RepelecReportPage />} />
         <Route path="/drr-electronics-dashboard" element={<DrrElectronicsDashboardPage />} />
-
+        <Route path="/engine-status" element={<EngineStatusDashboardPage />} />
 
 
 
