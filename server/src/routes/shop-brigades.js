@@ -78,7 +78,7 @@ async function cp72Deadlines(rows) {
   }
   return deadlines;
 }
-async function report({weeks=10,model='ALL',defectType='all'}) {
+async function report({weeks=14,model='ALL',defectType='all'}) {
   weeks=Number(weeks);
   check(Number.isInteger(weeks)&&weeks>=1&&weeks<=52,'Укажите от 1 до 52 недель.');
   check(typeof model==='string' && model.length>0 && model.length<=255 && ['all','online','offline'].includes(defectType),'Проверьте фильтры.');
