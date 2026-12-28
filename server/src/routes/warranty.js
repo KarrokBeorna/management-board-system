@@ -8,6 +8,7 @@ const { notesPool } = require('../db');
 
 // ================== WARRANTY ==================
 
+
 // Проверка пароля
 app.post('/api/warranty/check-password', (req, res) => {
   const { password } = req.body;
