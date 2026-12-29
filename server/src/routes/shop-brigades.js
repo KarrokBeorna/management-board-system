@@ -3,6 +3,7 @@ const {notesPool,pool,mesPool} = require('../db');
 const {getCache,setCache,clearCache} = require('../lib/report-cache');
 const {getISOWeek} = require('../lib/shared');
 const {getPostsForCheckpoints} = require('../lib/brigade-posts');
+const dpuShops = require('./dpu-shops');
 
 const shops = ['AS','BS','PS','LS'];
 const pip = new Set(getPostsForCheckpoints('PIP'));
@@ -11,9 +12,11 @@ const key = (...fields) => JSON.stringify(fields);
 const norm = value => String(value || '').trim().toLowerCase();
 const cache = new Map();
 let generation = 0;
+
 function check(condition,message) {
   if (!condition) throw Object.assign(new Error(message), {status:400});
 }
+
 const route = fn => async (req,res) => {
   try { res.json(await fn(req)); }
   catch (err) {
@@ -21,14 +24,28 @@ const route = fn => async (req,res) => {
     res.status(err.status || 500).json({error:err.status ? err.message : 'Ошибка цехового отчёта. Проверьте подключения и таблицу brigade_shop_mapping в NOTES.'});
   }
 };
+
+function invalidateDpuCache() {
+  try {
+    if (dpuShops && typeof dpuShops.invalidateDpuCaches === 'function') {
+      dpuShops.invalidateDpuCaches();
+    }
+  } catch (err) {
+    console.error('Не удалось сбросить кэш DPU:', err.message);
+  }
+}
+
 const mappings = 'SELECT brigade_name,shop FROM brigade_shop_mapping';
+
 app.get('/api/brigade-shop-mapping',route(async () => (await notesPool.query(mappings+' ORDER BY brigade_name'))[0]));
+
 app.get('/api/brigades-with-mapping',route(async () => {
   const [brigades] = await notesPool.query(`SELECT b.id,b.name,m.shop FROM brigades b LEFT JOIN brigade_shop_mapping m
     ON CONVERT(TRIM(b.name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = m.brigade_name WHERE b.name <> 'Бригада не найдена' ORDER BY b.name`);
   const mapped = brigades.filter(b => b.shop).length;
   return {brigades,total:brigades.length,mapped,unmapped:brigades.length-mapped};
 }));
+
 async function saveMappings(entries) {
   check(Array.isArray(entries) && entries.length>0,'Выберите бригаду.');
   for(const entry of entries) check(typeof entry?.brigade_name==='string' && entry.brigade_name.trim() && [...shops,'0'].includes(entry.shop),'Недопустимая бригада или цех.');
@@ -44,11 +61,14 @@ async function saveMappings(entries) {
       }
     }
     await db.commit();
-    generation++; clearCache(cache);
+    generation++;
+    clearCache(cache);
+    invalidateDpuCache();
     return {success:true,count:entries.length};
   } catch(err) { await db.rollback(); throw err; }
   finally { db.release(); }
 }
+
 app.post('/api/brigade-shop-mapping',route(req => saveMappings(req.body?.mappings ?? [req.body])));
 app.delete('/api/brigade-shop-mapping/:name',route(req => saveMappings([{brigade_name:req.params.name,shop:'0'}])));
 
@@ -64,8 +84,10 @@ function weekRanges(count) {
     return {start:day(start),end:day(end),label:'CW'+getISOWeek(start)};
   });
 }
+
 // Compare the two databases' local DATETIME values without converting through Node's timezone.
 const micros = column => `TIMESTAMPDIFF(MICROSECOND,'2000-01-01',${column})`;
+
 async function cp72Deadlines(rows) {
   const deadlines = new Map();
   const vins = [...new Set(rows.map(r => r.VIN).filter(Boolean))];
@@ -78,6 +100,7 @@ async function cp72Deadlines(rows) {
   }
   return deadlines;
 }
+
 async function report({weeks=14,model='ALL',defectType='all'}) {
   weeks=Number(weeks);
   check(Number.isInteger(weeks)&&weeks>=1&&weeks<=52,'Укажите от 1 до 52 недель.');
@@ -136,6 +159,7 @@ async function report({weeks=14,model='ALL',defectType='all'}) {
   if(version===generation)setCache(cache,cacheKey,result);
   return result;
 }
+
 app.get('/api/drr-by-shop',route(async req=>(await report(req.query)).graph));
 app.get('/api/shop-top-defects',route(async req=>{
   check(shops.includes(req.query.shop),'Выберите цех.');
@@ -144,5 +168,18 @@ app.get('/api/shop-top-defects',route(async req=>{
 }));
 app.get('/api/shop-unlinked-defects',route(async req=>(await report(req.query)).missing));
 
-const dpuShops = require('./dpu-shops');
-app.get('/api/dpu-by-shop',route(req=>dpuShops.report(req.query,{mesPool,pool,notesPool,pip,tables,cancelled:()=>req.res?.destroyed})));
+function normalizeDpuQuery(q) {
+  const out = {...q};
+  const toMonth = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.slice(0,7) : v;
+  if (!out.start && out.fromDate) out.start = toMonth(String(out.fromDate));
+  if (!out.end && out.toDate) out.end = toMonth(String(out.toDate));
+  if (out.start) out.start = toMonth(String(out.start));
+  if (out.end) out.end = toMonth(String(out.end));
+  if (!out.model) out.model = 'ALL';
+  return out;
+}
+
+app.get('/api/dpu-by-shop',route(req=>{
+  const query = normalizeDpuQuery(req.query);
+  return dpuShops.report(query,{mesPool,pool,notesPool,pip,tables,cancelled:()=>req.res?.destroyed});
+}));

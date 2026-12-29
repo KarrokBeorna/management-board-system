@@ -151,9 +151,9 @@ export default function DrrReportPage() {
   const [shopData, setShopData] = useState(null);
   const [shopLoading, setShopLoading] = useState(false);
   const [shopModel, setShopModel] = useState('ALL');
-  const [graphType,setGraphType]=useState('all');
-  const [topType,setTopType]=useState('all');
-  const [reportError,setReportError]=useState('');
+  const [graphType, setGraphType] = useState('all');
+  const [topType, setTopType] = useState('all');
+  const [reportError, setReportError] = useState('');
 
   // ==== ТАБЛИЦЫ ИЗ DAILY DASHBOARD ====
   const yesterday = useMemo(() => {
@@ -350,21 +350,21 @@ export default function DrrReportPage() {
       .finally(() => setWeekTop3Loading(false));
   }, [activeTab, currentWeek.start, currentWeek.end, shiftFilter]);
 
-  useEffect(()=>{
-    if(activeTab!=='workshops'||shopTab==='mapping')return;
-    const controller=new AbortController();
-    const graph=shopTab==='graphs';
-    const setData=graph?setDrrData:setShopData;
-    const setBusy=graph?setDrrLoading:setShopLoading;
-    const params=new URLSearchParams({model:shopModel,defectType:graph?graphType:topType});
-    if(!graph)params.set('shop',shopTab);
-    setBusy(true);setData(null);setReportError('');
-    request('/api/'+(graph?'drr-by-shop':'shop-top-defects')+'?'+params,{signal:controller.signal})
-      .then(data=>{if(!controller.signal.aborted)setData(data);})
-      .catch(err=>{if(!controller.signal.aborted)setReportError(err.message);})
-      .finally(()=>{if(!controller.signal.aborted)setBusy(false);});
-    return ()=>controller.abort();
-  },[activeTab,shopTab,shopModel,graphType,topType]);
+  useEffect(() => {
+    if (activeTab !== 'workshops' || shopTab === 'mapping') return;
+    const controller = new AbortController();
+    const graph = shopTab === 'graphs';
+    const setData = graph ? setDrrData : setShopData;
+    const setBusy = graph ? setDrrLoading : setShopLoading;
+    const params = new URLSearchParams({ model: shopModel, defectType: graph ? graphType : topType });
+    if (!graph) params.set('shop', shopTab);
+    setBusy(true); setData(null); setReportError('');
+    request('/api/' + (graph ? 'drr-by-shop' : 'shop-top-defects') + '?' + params, { signal: controller.signal })
+      .then(data => { if (!controller.signal.aborted) setData(data); })
+      .catch(err => { if (!controller.signal.aborted) setReportError(err.message); })
+      .finally(() => { if (!controller.signal.aborted) setBusy(false); });
+    return () => controller.abort();
+  }, [activeTab, shopTab, shopModel, graphType, topType]);
 
   const chartData = useMemo(() => {
     return dataPoints.map(point => {
@@ -443,7 +443,7 @@ export default function DrrReportPage() {
 
       <div style={{ display: 'flex', gap: 12, marginBottom: 30 }}>
         <button onClick={() => setActiveTab('factory')} style={tabStyle(activeTab === 'factory')}>По заводу</button>
-        <button onClick={() => setActiveTab('workshops')} style={tabStyle(activeTab === 'workshops')}>По цехам</button>
+        <button onClick={() => setActiveTab('workshops')} style={tabStyle(activeTab === 'workshops')}>DRR по цехам</button>
         <button onClick={() => setActiveTab('dpu')} style={tabStyle(activeTab === 'dpu')}>DPU по цехам</button>
         <button onClick={() => setActiveTab('cp78')} style={tabStyle(activeTab === 'cp78')}>По CP7/СР8</button>
       </div>
@@ -505,7 +505,7 @@ export default function DrrReportPage() {
               <LoadingDots label="Загрузка данных" padding={20} />
             ) : (
               <>
-                <QualityBars data={chartData} height={350} category="label" series={[{key: barDataKey, color: entry => barTypeColors[entry.type], width: 28}]} max={100} target={80} unit="%" />
+                <QualityBars data={chartData} height={350} category="label" series={[{ key: barDataKey, color: entry => barTypeColors[entry.type], width: 28 }]} max={100} target={80} unit="%" />
 
                 <div style={{ overflowX: 'auto', marginTop: 12, paddingRight: 45 }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, tableLayout: 'fixed' }}>
@@ -557,7 +557,7 @@ export default function DrrReportPage() {
               <LoadingDots label="Загрузка данных" padding={20} />
             ) : (
               <>
-                <QualityBars data={dpuOffChartData} height={350} category="label" series={[{key: dpuOffBarDataKey, color: entry => barTypeColors[entry.type], width: 28}]} target={2} />
+                <QualityBars data={dpuOffChartData} height={350} category="label" series={[{ key: dpuOffBarDataKey, color: entry => barTypeColors[entry.type], width: 28 }]} target={2} />
 
                 <div style={{ overflowX: 'auto', marginTop: 12, paddingRight: 45 }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, tableLayout: 'fixed' }}>
@@ -766,16 +766,16 @@ export default function DrrReportPage() {
               background: shopTab === 'LS' ? '#8B5CF6' : '#F3F4F6',
             }}>🚚 Логистика</button>
 
-            <button style={tabStyle(shopTab==='mapping')} onClick={()=>setShopTab('mapping')}>Привязка бригад</button>
-            <UnlinkedExport models={availableModels}/>
+            <button style={tabStyle(shopTab === 'mapping')} onClick={() => setShopTab('mapping')}>Привязка бригад</button>
+            <UnlinkedExport models={availableModels} />
           </div>
           <details className="drr-help"><summary>Как рассчитывается отчёт</summary><p>Дефект относится к цеху бригады, назначенной в бригадном отчёте. Одной бригаде можно назначить один цех. Отсутствие на посту PIP относится к LS в первую очередь.</p><p>Online — дефект создан до первого сканирования CP72 в MES или в течение 15 минут после него включительно. Остальные дефекты относятся к Offline. Знаменатель для всех цехов — число уникальных VIN в трекинге за неделю с учётом модели. Для AS график показывает 100 − DRR.</p><p>В выгрузке непривязанных указано, чего не хватает: назначения бригады для дефекта или цеха для бригады.</p></details>
-          {shopTab==='mapping'&&<ShopDirectory/>}
-          {shopTab==='graphs'&&<div className="drr-fields drr-graph-filters">
-            <label>Модель <select value={shopModel} onChange={e=>setShopModel(e.target.value)} style={inputStyle}>{availableModels.map(m=><option key={m} value={m}>{m==='ALL'?'Все':m}</option>)}</select></label>
-            <TypeSelect value={graphType} onChange={setGraphType}/>
+          {shopTab === 'mapping' && <ShopDirectory />}
+          {shopTab === 'graphs' && <div className="drr-fields drr-graph-filters">
+            <label>Модель <select value={shopModel} onChange={e => setShopModel(e.target.value)} style={inputStyle}>{availableModels.map(m => <option key={m} value={m}>{m === 'ALL' ? 'Все' : m}</option>)}</select></label>
+            <TypeSelect value={graphType} onChange={setGraphType} />
           </div>}
-          {reportError&&shopTab!=='mapping'&&<p role="alert">{reportError}</p>}
+          {reportError && shopTab !== 'mapping' && <p role="alert">{reportError}</p>}
           {shopTab === 'graphs' && (
             <>
               {drrLoading ? (
@@ -784,25 +784,24 @@ export default function DrrReportPage() {
                 <>
                   <div style={cardStyle}>
                     <h2 style={{ fontSize: 20, fontWeight: 700, color: '#F59E0B', marginBottom: 20 }}>🔧 Цех сборки (AS) — % дефектов</h2>
-                    <QualityBars data={shopChartData} height={250} category="week" series={[{key: 'AS', color: "#F59E0B", width: 40}]} max={100} unit="%" digits={2} />
+                    <QualityBars data={shopChartData} height={250} category="week" series={[{ key: 'AS', color: "#F59E0B", width: 40 }]} max={100} unit="%" digits={2} />
                   </div>
 
                   <div style={cardStyle}>
                     <h2 style={{ fontSize: 20, fontWeight: 700, color: '#3B82F6', marginBottom: 20 }}>🔩 Цех сварки (BS) — DRR %</h2>
-                    <QualityBars data={shopChartData} height={250} category="week" series={[{key: 'BS', color: "#3B82F6", width: 40}]} min={({min}) => min - 3} max={({max}) => max + 3} unit="%" digits={2} />
+                    <QualityBars data={shopChartData} height={250} category="week" series={[{ key: 'BS', color: "#3B82F6", width: 40 }]} min={({ min }) => min - 3} max={({ max }) => max + 3} unit="%" digits={2} />
                   </div>
 
                   <div style={cardStyle}>
                     <h2 style={{ fontSize: 20, fontWeight: 700, color: '#10B981', marginBottom: 20 }}>🎨 Цех окраски (PS) — DRR %</h2>
-                    <QualityBars data={shopChartData} height={250} category="week" series={[{key: 'PS', color: "#10B981", width: 40}]} min={({min}) => min - 3} max={({max}) => max + 3} unit="%" digits={2} />
+                    <QualityBars data={shopChartData} height={250} category="week" series={[{ key: 'PS', color: "#10B981", width: 40 }]} min={({ min }) => min - 3} max={({ max }) => max + 3} unit="%" digits={2} />
                   </div>
 
                   {/* НОВЫЙ ГРАФИК ЛОГИСТИКИ */}
                   <div style={cardStyle}>
                     <h2 style={{ fontSize: 20, fontWeight: 700, color: '#8B5CF6', marginBottom: 20 }}>🚚 Логистика (LS) — DRR %</h2>
-                    <QualityBars data={shopChartData} height={250} category="week" series={[{key: 'LS', color: "#8B5CF6", width: 40}]} min={({min}) => min - 3} max={({max}) => max + 3} unit="%" digits={2} />
+                    <QualityBars data={shopChartData} height={250} category="week" series={[{ key: 'LS', color: "#8B5CF6", width: 40 }]} min={({ min }) => min - 3} max={({ max }) => max + 3} unit="%" digits={2} />
                   </div>
-
                 </>
               ) : (
                 <p style={{ textAlign: 'center', padding: 40, color: '#6B7280' }}>Нет данных для выбранных фильтров.</p>
@@ -829,7 +828,7 @@ export default function DrrReportPage() {
                 </div>
               </div>
 
-              <div className="drr-fields drr-graph-filters"><TypeSelect value={topType} onChange={setTopType}/></div>
+              <div className="drr-fields drr-graph-filters"><TypeSelect value={topType} onChange={setTopType} /></div>
               {shopLoading ? (
                 <LoadingDots />
               ) : shopData && shopData.data.length > 0 ? (
@@ -910,8 +909,6 @@ export default function DrrReportPage() {
           </div>
         </div>
       )}
-
-
     </div>
   );
 }

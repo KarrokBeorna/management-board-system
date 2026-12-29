@@ -176,3 +176,6 @@ app.get('/api/engine-status/vin/:vin', async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+// CP71, сканер. Старые GET оставлены для совместимости.
+require('../lib/engine-cp71').register(app, require('../db'));
