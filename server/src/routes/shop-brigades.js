@@ -143,3 +143,6 @@ app.get('/api/shop-top-defects',route(async req=>{
   return {weeks:data.graph.weeks,data:data.tops[req.query.shop],hasMapping:true};
 }));
 app.get('/api/shop-unlinked-defects',route(async req=>(await report(req.query)).missing));
+
+const dpuShops = require('./dpu-shops');
+app.get('/api/dpu-by-shop',route(req=>dpuShops.report(req.query,{mesPool,pool,notesPool,pip,tables,cancelled:()=>req.res?.destroyed})));

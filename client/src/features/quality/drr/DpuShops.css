@@ -1,0 +1,31 @@
+.ds{color:#192c49;font:15px/1.4 Inter,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.ds .ds-card{background:white;border:1px solid #dfe6ef;border-radius:16px;margin-bottom:16px;padding:20px 24px}
+.ds h3{margin:0;font-size:19px;color:#162946}
+.ds .ds-actions,.ds form,.ds .ds-line,.ds label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ds .ds-line{justify-content:space-between}
+.ds form{margin-top:16px;gap:18px}
+.ds button,.ds select,.ds input{font:inherit;font-size:14px;color:#32455e;background:white;border-radius:8px;border:1px solid #d3deeb;padding:8px 13px;cursor:pointer}
+.ds button:hover,.ds button[aria-pressed=true]{background:#eaf1ff;color:#184cb3;border-color:#acc6ff}
+.ds button.ds-go{background:#215ad8;color:white;border:1px solid transparent;font-weight:600;min-width:120px}
+.ds button:disabled{opacity:.55}
+.ds .ds-stats{display:grid;grid-template-columns:repeat(3,1fr);margin:16px 0;background:#f3f7fd;border-radius:10px;padding:14px 0}
+.ds .ds-metric{padding-left:6%;color:#52657f;font-size:14px}
+.ds .ds-metric+.ds-metric{border-left:1px solid #d9e3ef}
+.ds .ds-metric b{display:block;color:#193454;font-size:clamp(17px,3vw,26px)}
+.ds .ds-metric:first-child b{color:#2057c8}
+.ds .ds-scroll{overflow:auto}
+.ds table{border-collapse:collapse;font-size:14px;white-space:nowrap;width:100%;margin:8px 0}
+.ds th,.ds td{padding:9px 12px;text-align:right;border-bottom:1px solid #e8edf5}
+.ds th{background:#f6f8fc;color:#506380;font-weight:600}
+.ds td:first-child,.ds th:first-child{text-align:left}
+.ds tr:hover td,.ds .ds-row:hover{background:#f1f6fe}
+.ds i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}
+.ds .ds-track{background:#edf1f7;border-radius:4px;display:flex;overflow:hidden;height:20px}
+.ds td .ds-track{min-width:160px;height:10px}
+.ds .ds-legend{margin:14px 0}
+.ds .ds-row{display:grid;grid-template-columns:95px minmax(0,1fr) 100px;align-items:center;gap:10px;padding:5px 0;font-size:14px}
+.ds .ds-row strong{text-align:right}
+.ds small,.ds .ds-note{color:#536581;font-size:13px;display:block;margin-top:8px}
+.ds .ds-line.ds-note{display:flex;margin-bottom:5px}
+.ds [role=alert]{color:#a62315}
+@media(max-width:600px){.ds .ds-card{padding:12px}.ds .ds-row{grid-template-columns:74px 1fr 79px;font-size:12px;gap:5px}.ds .ds-metric{font-size:11px}}

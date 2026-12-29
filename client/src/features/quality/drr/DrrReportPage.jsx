@@ -1,3 +1,4 @@
+import DpuShops from './DpuShops';
 import {ShopDirectory, UnlinkedExport, TypeSelect, request} from './ShopDirectory';
 import React, { useState, useEffect, useMemo } from 'react';
 import { QualityBars, QualityPie } from '../../../components/QualityChart';
@@ -443,9 +444,11 @@ export default function DrrReportPage() {
       <div style={{ display: 'flex', gap: 12, marginBottom: 30 }}>
         <button onClick={() => setActiveTab('factory')} style={tabStyle(activeTab === 'factory')}>По заводу</button>
         <button onClick={() => setActiveTab('workshops')} style={tabStyle(activeTab === 'workshops')}>По цехам</button>
+        <button onClick={() => setActiveTab('dpu')} style={tabStyle(activeTab === 'dpu')}>DPU по цехам</button>
         <button onClick={() => setActiveTab('cp78')} style={tabStyle(activeTab === 'cp78')}>По CP7/СР8</button>
       </div>
 
+      {activeTab === 'dpu' && <DpuShops />}
       {activeTab === 'factory' && (
         <>
           <div style={cardStyle}>
