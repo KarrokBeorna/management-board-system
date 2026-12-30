@@ -208,6 +208,53 @@ export default function DailyDashboardPage() {
 }
 
 /* ===================== НОВЫЙ ОТЧЕТ (MBS) ===================== */
+// DRR Shift → недельная аналитика, все смены, включая shortage.
+// Даты доступны по снимкам, но MPP и количества берём из суточных запросов DRR.
+const weeklySources = [
+  { type: 'cp7', circle: 'CP7', endpoint: 'drr-cp7-top-defects' },
+  { type: 'adas', circle: 'ADAS', endpoint: 'drr-tl-top-defects' },
+  { type: 'cpfinal', circle: 'CPFinal', endpoint: 'drr-cpfinal-top-defects' },
+];
+
+async function loadWeeklyDefects(week, signal) {
+  async function get(path) {
+    const response = await fetch(`${API_BASE}/api/${path}`, { signal });
+    if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+    return response.json();
+  }
+
+  const available = await Promise.all(weeklySources.map(async ({ type }) => {
+    const result = await get(`drr-weekly-analytics/${type}?weeks=52&shiftLetter=ALL`);
+    if (!Array.isArray(result?.data)) throw new Error(`Нет списка недель для ${type}`);
+    return result.data.some(w => w.weekStart === week.start);
+  }));
+  // В DRR Shift выбор недели построен по списку CP7.
+  if (!available[0]) return [];
+
+  // До трёх параллельных запросов. Суточные интервалы важны для классификации VIN.
+  const groups = await Promise.all(weeklySources.map(async ({ circle, endpoint }, index) => {
+    if (!available[index]) return [];
+    const counts = new Map();
+    for (const day of week.days) {
+      const params = new URLSearchParams({
+        startTime: `${day} 00:00:00`,
+        endTime: `${day} 23:59:59`,
+      });
+      const items = await get(`${endpoint}?${params}`);
+      if (!Array.isArray(items)) throw new Error(`Нет списка дефектов ${circle} за ${day}`);
+      for (const item of items) {
+        const count = Number(item?.defectCount);
+        if (typeof item?.mpp !== 'string' || !Number.isFinite(count)) {
+          throw new Error(`Некорректная запись ${circle} за ${day}`);
+        }
+        counts.set(item.mpp, (counts.get(item.mpp) || 0) + count);
+      }
+    }
+    return Array.from(counts, ([mpp, count]) => ({ circle, mpp, count }));
+  }));
+  return groups.flat().sort((a, b) => b.count - a.count);
+}
+
 function DailyReportMBS() {
   const [selectedWeekOffset, setSelectedWeekOffset] = useState(0);
   const [selectedMonth, setSelectedMonth] = useState(() => {
@@ -463,46 +510,27 @@ function DailyReportMBS() {
     };
   }, [rawData, selectedMonth]);
 
-  const allDefects = useMemo(() => {
-    const defectsList = [];
-    
-    rawData.forEach(({ dCp6, dCp7, dAdas, dCpFinal }) => {
-      // === ДОБАВЛЕН CP6 ===
-      if (Array.isArray(dCp6?.topDefects)) {
-        dCp6.topDefects.forEach(item => {
-          if (!item) return;
-          defectsList.push({ circle: 'CP6', mpp: item.mpp || '—', count: Number(item.defectCount) || 0 });
-        });
-      }
-      if (Array.isArray(dCp7?.topDefects)) {
-        dCp7.topDefects.forEach(item => {
-          if (!item) return;
-          defectsList.push({ circle: 'CP7', mpp: item.mpp || '—', count: Number(item.defectCount) || 0 });
-        });
-      }
-      if (Array.isArray(dAdas?.topDefects)) {
-        dAdas.topDefects.forEach(item => {
-          if (!item) return;
-          defectsList.push({ circle: 'ADAS', mpp: item.mpp || '—', count: Number(item.defectCount) || 0 });
-        });
-      }
-      if (Array.isArray(dCpFinal?.topDefects)) {
-        dCpFinal.topDefects.forEach(item => {
-          if (!item) return;
-          defectsList.push({ circle: 'CPFinal', mpp: item.mpp || '—', count: Number(item.defectCount) || 0 });
-        });
-      }
-    });
+  const [weeklyTop, setWeeklyTop] = useState(null);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setWeeklyTop(null);
+    loadWeeklyDefects(currentWeek, signal)
+      .then(rows => {
+        if (!signal.aborted) setWeeklyTop({ start: currentWeek.start, rows });
+      })
+      .catch(error => {
+        if (signal.aborted) return;
+        controller.abort();
+        console.error('Ошибка недельного топа DRR', error);
+        setWeeklyTop({ start: currentWeek.start, error: true, rows: [] });
+      });
+    return () => controller.abort();
+  }, [currentWeek, retry]);
 
-    const grouped = Object.values(defectsList.reduce((acc, curr) => {
-      const key = `${curr.circle}_${curr.mpp}`;
-      if (!acc[key]) acc[key] = { ...curr };
-      else acc[key].count += curr.count;
-      return acc;
-    }, {}));
-    
-    return grouped.sort((a, b) => b.count - a.count);
-  }, [rawData]);
+  const top = weeklyTop?.start === currentWeek.start ? weeklyTop : null;
+  const allDefects = top?.rows || [];
 
   const fmt = (val, isDpu = false) => {
     if (val === undefined || val === null || isNaN(val)) return '—';
@@ -647,7 +675,14 @@ function DailyReportMBS() {
             </tr>
           </thead>
           <tbody>
-            {allDefects.length === 0 ? (
+            {!top ? (
+              <tr><td colSpan={3} style={{ ...tdStyle, padding: 20 }}>Загрузка топа за неделю…</td></tr>
+            ) : top.error ? (
+              <tr><td colSpan={3} style={{ ...tdStyle, padding: 20 }}>
+                Не удалось получить полный топ за неделю.{' '}
+                <button type="button" onClick={() => setRetry(n => n + 1)}>Повторить</button>
+              </td></tr>
+            ) : allDefects.length === 0 ? (
               <tr><td colSpan={3} style={{ ...tdStyle, padding: 20, color: '#94A3B8' }}>Нет данных о дефектах</td></tr>
             ) : (
               allDefects.map((item, idx) => (

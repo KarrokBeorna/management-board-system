@@ -36,13 +36,14 @@ app.get('/api/part-defect-search', async (req, res) => {
     }
 
     const defectSql = `
-      SELECT QM_DEF.VIN, QM_DEF.PART_NAME, QM_DEF.PROBLEM_TYPE, QM_DEF.PROBLEM_REPLENISH, QM_DEF.CREATION_TIME
+      SELECT QM_DEF.VIN, QM_DEF.PART_NAME, QM_DEF.PROBLEM_TYPE, QM_DEF.PROBLEM_REPLENISH,
+             QM_DEF.CREATION_TIME, QM_DEF.STATUS, QM_DEF.POST_NAME
       FROM (
-        SELECT VIN, CREATION_TIME, PART_NAME, PROBLEM_TYPE, PROBLEM_REPLENISH FROM at_biw_qm_defect_info
+        SELECT VIN, CREATION_TIME, PART_NAME, PROBLEM_TYPE, PROBLEM_REPLENISH, STATUS, POST_NAME FROM at_biw_qm_defect_info
         UNION ALL
-        SELECT VIN, CREATION_TIME, PART_NAME, PROBLEM_TYPE, PROBLEM_REPLENISH FROM at_paint_qm_defect_info
+        SELECT VIN, CREATION_TIME, PART_NAME, PROBLEM_TYPE, PROBLEM_REPLENISH, STATUS, POST_NAME FROM at_paint_qm_defect_info
         UNION ALL
-        SELECT VIN, CREATION_TIME, PART_NAME, PROBLEM_TYPE, PROBLEM_REPLENISH FROM at_qm_defect_info
+        SELECT VIN, CREATION_TIME, PART_NAME, PROBLEM_TYPE, PROBLEM_REPLENISH, STATUS, POST_NAME FROM at_qm_defect_info
       ) QM_DEF
       JOIN work_order wo ON wo.VIN = QM_DEF.VIN
       WHERE ${where}
@@ -155,6 +156,8 @@ app.get('/api/part-defect-search', async (req, res) => {
         problem_type: defect.PROBLEM_TYPE || '',
         problem_replenish: defect.PROBLEM_REPLENISH || '',
         defect_creation_time: defect.CREATION_TIME,
+        status: defect.STATUS || '',
+        post_name: defect.POST_NAME || '',
         material_code: v.material_code,
         sequence_number: v.sequence_number,
         kd_material_no: v.kd_material_no,
@@ -206,13 +209,14 @@ app.get('/api/vin-defect-search', async (req, res) => {
     }
 
     const defectSql = `
-      SELECT QM_DEF.VIN, QM_DEF.PART_NAME, QM_DEF.PROBLEM_TYPE, QM_DEF.PROBLEM_REPLENISH, QM_DEF.CREATION_TIME
+      SELECT QM_DEF.VIN, QM_DEF.PART_NAME, QM_DEF.PROBLEM_TYPE, QM_DEF.PROBLEM_REPLENISH,
+             QM_DEF.CREATION_TIME, QM_DEF.STATUS, QM_DEF.POST_NAME
       FROM (
-        SELECT VIN, CREATION_TIME, PART_NAME, PROBLEM_TYPE, PROBLEM_REPLENISH FROM at_biw_qm_defect_info
+        SELECT VIN, CREATION_TIME, PART_NAME, PROBLEM_TYPE, PROBLEM_REPLENISH, STATUS, POST_NAME FROM at_biw_qm_defect_info
         UNION ALL
-        SELECT VIN, CREATION_TIME, PART_NAME, PROBLEM_TYPE, PROBLEM_REPLENISH FROM at_paint_qm_defect_info
+        SELECT VIN, CREATION_TIME, PART_NAME, PROBLEM_TYPE, PROBLEM_REPLENISH, STATUS, POST_NAME FROM at_paint_qm_defect_info
         UNION ALL
-        SELECT VIN, CREATION_TIME, PART_NAME, PROBLEM_TYPE, PROBLEM_REPLENISH FROM at_qm_defect_info
+        SELECT VIN, CREATION_TIME, PART_NAME, PROBLEM_TYPE, PROBLEM_REPLENISH, STATUS, POST_NAME FROM at_qm_defect_info
       ) QM_DEF
       JOIN work_order wo ON wo.VIN = QM_DEF.VIN
       WHERE ${where}
@@ -337,6 +341,8 @@ app.get('/api/vin-defect-search', async (req, res) => {
         problem_type: defect.PROBLEM_TYPE || '',
         problem_replenish: defect.PROBLEM_REPLENISH || '',
         defect_creation_time: defect.CREATION_TIME,
+        status: defect.STATUS || '',
+        post_name: defect.POST_NAME || '',
         material_code: v.material_code,
         sequence_number: v.sequence_number,
         kd_material_no: v.kd_material_no,

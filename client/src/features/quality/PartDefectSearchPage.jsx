@@ -147,11 +147,13 @@ export default function PartDefectSearchPage() {
   const availableModels = ['ALL', 'ESTEO MX', 'JELAND J6', 'JELAND J7', 'JELAND J8', 'TENET A8'];
   const pageSize = 50;
 
-  // Колонки таблицы (добавлен Комментарий)
+  // Колонки таблицы (добавлены Статус дефекта и Пост внесения дефекта)
   const timePointColumns = [
     { key: 'vin', label: 'VIN', filterable: true },
     { key: 'part_name', label: 'Деталь', filterable: true },
     { key: 'problem_type', label: 'Дефект', filterable: true },
+    { key: 'status', label: 'Статус дефекта', filterable: true },
+    { key: 'post_name', label: 'Пост внесения дефекта', filterable: true },
     { key: 'problem_replenish', label: 'Комментарий', filterable: false },
     { key: 'defect_creation_time', label: 'Дата дефекта', isTime: true, filterable: false },
     { key: 'material_code', label: 'Material Code', filterable: true },
