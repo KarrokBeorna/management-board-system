@@ -42,6 +42,7 @@ import drrLogisticsPreview from '../../assets/drrlogist.png';
 import butterflyPreview from '../../assets/butterfly.png';
 import balanceWorkPlace from '../../assets/balanswk.png';
 import engineStatusPreview from '../../assets/enginestatus.png';
+import HoldsIotPreview from '../../assets/iothold.png';
 
 const allReportCards = [
   { to: "/report", img: tablePreview, caption: "Top DRR Board", accent: "#3B82F6" },
@@ -75,6 +76,7 @@ const allReportCards = [
   { to: "/repass-closure-rate", img: repassPreview, caption: "Repass Closure Rate", accent: "#DC2626" },
   { to: "/butterfly-report", img: butterflyPreview, caption: "Butterfly Quality Report", accent: "#EC4899" },
   { to: "/engine-status", img: engineStatusPreview, caption: "Engine Status", accent: "#059669" },
+  { to: "/iot-holds",  img: HoldsIotPreview, caption: "Holds IoT", accent: "#0EA5E9" }
 ];
 
 const allServiceCards = [
@@ -158,6 +160,7 @@ const INFO = {
   '/defect-capture': ['Фото дефекта на линии', 'фото фотография фиксация дефект линия телефон'],
   '/line-defects-archive': ['Архив фото дефектов', 'архив фото дефекты линия'],
   '/engine-status': [ 'Статус установки двигателя', 'двигатель engine scan скан проверка конвейер'],
+  '/iot-holds': ['Холды IoT', 'холд холды блокировка iot зона парковка car_park_zone_occupied_info marked cleared'],
 };
 [DRR_CARDS, REPORT_CARDS, SERVICE_CARDS].forEach((list) => list.forEach((c) => {
   const [ru, keywords] = INFO[c.to] || ['', ''];

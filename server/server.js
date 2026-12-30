@@ -71,6 +71,7 @@ require('./src/routes/drr/cpfinal-late-repair');
 require('./src/routes/workshop');
 require('./src/routes/balance');
 require('./src/routes/engine-status');
+require('./src/routes/holds-iot');
 
 require('./src/routes/idms-analytics');
 require('./src/routes/idms-workspace');

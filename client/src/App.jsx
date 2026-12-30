@@ -54,6 +54,7 @@ const DrrCp7TupDashboardPage = lazy(() => import('./features/quality/drr/DrrCp7T
 const RepelecReportPage = lazy(() => import('./features/quality/RepelecReportPage'));
 const DrrElectronicsDashboardPage = lazy(() => import('./features/quality/drr/DrrElectronicsDashboardPage'));
 const EngineStatusDashboardPage = lazy(() => import('./features/quality/EngineStatusDashboardPage'));
+const IotHoldsPage = lazy(() => import('./features/quality/IotHoldsPage'));
 
 
 const InspectionPage = lazy(() => import('./features/quality/InspectionPage'));
@@ -132,6 +133,7 @@ export default function App() {
         <Route path="/repelec-report" element={<RepelecReportPage />} />
         <Route path="/drr-electronics-dashboard" element={<DrrElectronicsDashboardPage />} />
         <Route path="/engine-status" element={<EngineStatusDashboardPage />} />
+        <Route path="/iot-holds" element={<IotHoldsPage />} />
 
 
 

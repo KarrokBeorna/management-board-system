@@ -113,7 +113,7 @@ export default function Layout() {
     location.pathname === '/drr-electronics-dashboard' ||
     location.pathname === '/balance' ||
     location.pathname === '/engine-status' ||
-    
+    location.pathname === '/iot-holds' ||
 
     location.pathname === '/workshop-update' ||
     location.pathname === '/inspection' ||
